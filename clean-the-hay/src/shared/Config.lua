@@ -1,0 +1,61 @@
+-- All tunable numbers live here. Change values, not code.
+local Config = {}
+
+-- Hay grid
+Config.CellSize = 2 -- studs per cell
+Config.MaxUnits = 4 -- clumps per cell when full
+Config.ClumpValue = 1 -- $ per normal clump
+Config.GoldenChance = 0.03 -- chance a cell is golden hay
+Config.GoldenMultiplier = 10
+Config.CompleteThreshold = 0.98
+Config.CompleteBonus = 100
+Config.RegrowDelay = 12 -- seconds after completion before the room refills (prototype only)
+
+-- Selling
+Config.SellReach = 10 -- studs from basket centre
+
+-- Tools: bought in order. radius = cells around target (0 = 1 cell, 1 = 3x3, 2 = 5x5)
+-- units = clumps taken per cell per action. cooldown = seconds between actions. range = studs from player.
+Config.Tools = {
+	{ id = "Hands", name = "Bare Hands", price = 0, radius = 0, units = 1, cooldown = 0.30, range = 10, desc = "1 clump at a time" },
+	{ id = "Grabber", name = "Hay Grabber", price = 15, radius = 0, units = 4, cooldown = 0.30, range = 12, desc = "Grabs a whole clump pile" },
+	{ id = "Rake", name = "Small Hay Rake", price = 60, radius = 1, units = 2, cooldown = 0.45, range = 12, desc = "Sweeps a 3x3 area" },
+	{ id = "Scoop", name = "Big Hay Scoop", price = 250, radius = 2, units = 3, cooldown = 0.60, range = 14, desc = "Scoops a 5x5 pile" },
+	{ id = "Pitchfork", name = "Hay Pitchfork", price = 900, radius = 1, units = 4, cooldown = 0.40, range = 35, desc = "Works from far away" },
+	{ id = "Vacuum", name = "Hay Vacuum", price = 3000, radius = 2, units = 1, cooldown = 0.10, range = 16, desc = "Non-stop suction" },
+}
+
+Config.Bags = {
+	{ capacity = 8, price = 0 },
+	{ capacity = 20, price = 12 },
+	{ capacity = 45, price = 45 },
+	{ capacity = 90, price = 140 },
+	{ capacity = 200, price = 450 },
+	{ capacity = 500, price = 1400 },
+	{ capacity = 1500, price = 5000 },
+}
+
+Config.LostItems = {
+	{ name = "Teddy Bear", reward = 25 },
+	{ name = "Lost Phone", reward = 40 },
+	{ name = "Secret Diary", reward = 60 },
+}
+
+-- Placeholder sounds (built-in engine sounds). Swap for Creator Store sound IDs: "rbxassetid://123".
+Config.Sounds = {
+	Collect = "rbxasset://sounds/swoosh.wav",
+	Reveal = "rbxasset://sounds/electronicpingshort.wav",
+	Sell = "rbxasset://sounds/electronicpingshort.wav",
+	Buy = "rbxasset://sounds/electronicpingshort.wav",
+	BagFull = "rbxasset://sounds/clickfast.wav",
+}
+
+Config.ShopLines = {
+	"Ooh, fancy! Now we're cleaning!",
+	"That hay doesn't stand a chance.",
+	"Took you long enough!",
+	"Big upgrade energy!",
+	"Don't miss the golden hay, okay?",
+}
+
+return Config
