@@ -26,8 +26,8 @@ for s in SC.get('enter',[])+SC.get('stare',[]):
         k=T(.25);j=int(i*.5*SR);kk=np.sin(2*np.pi*np.cumsum(np.linspace(120,45,len(k)))/SR)*np.exp(-k/.09);loop[j:j+len(kk)]+=kk[:len(loop)-j]
     mus[a:b]=F(loop,900,'low')*.45
 stare=SC['stare'][0];a=int((stare['t0']+.05)*SR);b=int(stare['t1']*SR);mus[a:b]*=.08  # everyone stops
-# court crickets
-for j in range(int(D*2.5)):
+# court crickets removed (they sounded like beeping)
+for j in range(0):
     d=T(.18);put(bed,np.sin(2*np.pi*4300*d)*(np.sin(2*np.pi*45*d)>0)*np.exp(-d/.06)*R.uniform(.03,.08),R.uniform(0,D))
 # ball bounces synced with dribble(): ground hit when rate*t+ph is an integer
 def thump():k=T(.18);return norm(np.sin(2*np.pi*np.cumsum(np.linspace(180,70,len(k)))/SR)*np.exp(-k/.05)+F(nz(.18),900,'low')*np.exp(-k/.02)*.6)
