@@ -1,0 +1,23 @@
+[
+ {"id":"l01","shot":"open","say":"In this town, everybody has a girlfriend. Except me."},
+ {"id":"h1","shot":"huss","clip":"h1"},
+ {"id":"l02","shot":"aerial","say":"And honestly? I don't even want one."},
+ {"id":"l03","shot":"park","say":"Every night, everybody's out on dates. Couples at the park, couples at the pizza place."},
+ {"id":"l04","shot":"friend","say":"My best friend Tyler has a girlfriend."},
+ {"id":"l05","shot":"grandpa","say":"Even my grandpa has a girlfriend, and he's ninety two."},
+ {"id":"l06","shot":"courtwalk","say":"But me? Every single night, I'm at the court."},
+ {"id":"h2","shot":"hussshoot","clip":"h2"},
+ {"id":"l07","shot":"tyler","say":"Tyler said, bro, the Valentine's dance is on Friday. Who are you even taking?"},
+ {"id":"l08","shot":"ball","say":"I said, my basketball."},
+ {"id":"h3","shot":"huss","clip":"h3"},
+ {"id":"l09","shot":"listen","say":"Then one night, I heard something on the other side of the court. Another ball."},
+ {"id":"l10","shot":"reveal","say":"It was a girl. Practicing at midnight. Just like me."},
+ {"id":"h4","shot":"hussboth","clip":"h4"},
+ {"id":"l11","shot":"halfcourt","say":"She shot from half court. Swish."},
+ {"id":"l12","shot":"heart","say":"That's when I knew. She was my dream girl."},
+ {"id":"l13","shot":"talk","say":"I said, you're out here every night too? She said, yeah. Everybody else is busy dating."},
+ {"id":"l14","shot":"enter","say":"So on Friday, I went to the Valentine's dance after all."},
+ {"id":"l15","shot":"stare","say":"Everybody stared. The guy who never wanted a girlfriend walked in with the best shooter in town."},
+ {"id":"l16","shot":"ending","say":"And yeah. We still practice every night."},
+ {"id":"h5","shot":"hussend","clip":"h5"}
+]
