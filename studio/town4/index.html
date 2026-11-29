@@ -179,6 +179,24 @@ const hoodT=tex(256,256,(g,w,h)=>{g.fillStyle='#1f4fc9';g.fillRect(0,0,w,h);g.fi
   g.strokeStyle='#f2c230';g.lineWidth=8;g.beginPath();g.moveTo(104,0);g.lineTo(104,70);g.moveTo(152,0);g.lineTo(152,70);g.stroke();g.fillStyle='#f2c230';g.beginPath();g.arc(104,74,8,0,7);g.arc(152,74,8,0,7);g.fill();
   g.fillStyle='#f2c230';g.font='italic 900 34px Georgia';g.textAlign='center';g.fillText('in this town!',w/2,150);g.font='14px Georgia';g.fillText('beyond the rules',w/2,172);
   for(let i=0;i<14;i++){g.fillStyle=i%2?'#f2c230':'#ff8fb0';g.fillRect(rnd(i)*w,110+rnd(i+3)*80,4,4);}});
+// ---------- outfits ----------
+function shirtTex(kind,a,b,extra){return tex(256,256,(g,w,h)=>{g.fillStyle=a;g.fillRect(0,0,w,h);
+  if(kind==='stripes'){g.fillStyle=b;for(let y=0;y<h;y+=44)g.fillRect(0,y,w,20);}
+  if(kind==='plaid'){g.globalAlpha=.45;g.fillStyle=b;for(let x=0;x<w;x+=64)g.fillRect(x,0,22,h);for(let y=0;y<h;y+=64)g.fillRect(0,y,w,22);g.globalAlpha=1;g.fillStyle='rgba(0,0,0,.25)';for(let x=10;x<w;x+=64)g.fillRect(x,0,3,h);}
+  if(kind==='jersey'){g.fillStyle=b;g.fillRect(0,0,w,18);g.fillRect(0,0,40,h);g.fillRect(w-40,0,40,h);g.fillStyle='#fff';g.font='900 120px Inter';g.textAlign='center';g.fillText(extra||'23',w/2,180);g.strokeStyle=b;g.lineWidth=5;g.strokeText(extra||'23',w/2,180);}
+  if(kind==='jacket'){g.fillStyle=b;g.fillRect(96,0,64,h);g.fillStyle='#bbb';g.fillRect(126,0,4,h);g.fillStyle=a;g.fillRect(84,0,12,h);g.fillRect(160,0,12,h);}
+  if(kind==='overalls'){g.fillStyle=b;g.fillRect(60,110,136,146);g.fillRect(60,0,26,120);g.fillRect(170,0,26,120);g.fillStyle='#e2c044';g.beginPath();g.arc(73,112,8,0,7);g.arc(183,112,8,0,7);g.fill();}
+  if(kind==='heart'){g.fillStyle=b;for(let i=0;i<9;i++){const x=40+(i%3)*88,y=50+Math.floor(i/3)*80;g.beginPath();g.moveTo(x,y+14);g.bezierCurveTo(x-22,y-4,x-10,y-20,x,y-8);g.bezierCurveTo(x+10,y-20,x+22,y-4,x,y+14);g.fill();}}
+  if(kind==='graphic'){g.fillStyle=b;g.font='900 56px Inter';g.textAlign='center';g.fillText(extra||'COOL',w/2,140);g.fillRect(w/2-70,160,140,10);}
+  if(kind==='cardigan'){g.fillStyle=b;g.fillRect(100,0,56,h);g.fillStyle='#f4e6c8';for(let y=40;y<h;y+=50){g.beginPath();g.arc(90,y,7,0,7);g.fill();}}
+});}
+function legTex(kind,a,skin){return tex(64,128,(g,w,h)=>{g.fillStyle=a;g.fillRect(0,0,w,h);
+  if(kind==='jeans'){for(let i=0;i<40;i++){g.fillStyle=`rgba(255,255,255,${rnd(i)*.07})`;g.fillRect(rnd(i+3)*w,rnd(i+9)*h,8,2);}g.fillStyle='rgba(0,0,0,.2)';g.fillRect(w-6,0,2,h);g.fillStyle='#eee';g.fillRect(0,112,w,16);}
+  if(kind==='shorts'){g.fillStyle=skin;g.fillRect(0,60,w,52);g.fillStyle='#fafafa';g.fillRect(0,112,w,16);}
+  if(kind==='joggers'){g.fillStyle='#fff';g.fillRect(w-12,0,6,h);g.fillStyle='#111';g.fillRect(0,112,w,16);}
+  if(kind==='plain'){g.fillStyle='#222';g.fillRect(0,112,w,16);}});}
+function outfit(o,top,arms,legs){const r=Object.assign({},o);r.torsoMat=M('#fff',{map:shirtTex(...top)});
+  r.armMat=arms==='skin'?M(o.skin):M(arms);r.legMat=M('#fff',{map:legTex(legs[0],legs[1],o.skin)});return r;}
 // ---------- avatar ----------
 function avatar(o){const root=new THREE.Group();scene.add(root);const hip=new THREE.Group();hip.position.y=2;root.add(hip);
   const torsoMat=o.torsoMat||M(o.torso);rbox(2,2,1,torsoMat,0,1,0,hip,.18);
@@ -198,7 +216,10 @@ function avatar(o){const root=new THREE.Group();scene.add(root);const hip=new TH
     const band=new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,.18,24),M('#ff4f8f'));band.position.y=1.02;head.add(band);rbox(1.1,.22,.2,hm2,.15,1.12,.6,head,.08);}
   if(o.bow){box(.5,.3,.2,M(o.bow),.45,1.35,.3,head);}
   const limb=(x,y,mat)=>{const g=new THREE.Group();g.position.set(x,y,0);hip.add(g);rbox(1,2,1,mat,0,-1,0,g,.16);return g;};
-  const armMat=M(o.arms||o.torso),legMat=M(o.legs);
+  const armMat=o.armMat||M(o.arms||o.torso),legMat=o.legMat||M(o.legs);
+  if(o.cap){const cm=M(o.cap);const cr=new THREE.Mesh(new THREE.SphereGeometry(.72,24,10,0,Math.PI*2,0,Math.PI/2),cm);cr.scale.y=.75;cr.position.y=1.1;head.add(cr);const br=rbox(1.1,.1,.75,cm,0,1.12,o.capBack?-.85:.85,head,.04);}
+  if(o.bucket){const cm=M(o.bucket);const cr=new THREE.Mesh(new THREE.CylinderGeometry(.62,.7,.55,24),cm);cr.position.y=1.38;head.add(cr);const br=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.07,24),cm);br.position.y=1.12;head.add(br);}
+  if(o.phones){const pm=M(o.phones);const band=new THREE.Mesh(new THREE.TorusGeometry(.72,.07,8,24,Math.PI),pm);band.position.y=.75;head.add(band);rbox(.22,.5,.45,pm,-.72,.65,0,head,.08);rbox(.22,.5,.45,pm,.72,.65,0,head,.08);}
   const armL=limb(-1.5,2,armMat),armR=limb(1.5,2,armMat),legL=limb(-.5,0,legMat),legR=limb(.5,0,legMat);
   const held=new THREE.Group();held.position.set(0,-2.1,.2);armR.add(held);
   const A={root,hip,head,faceMat,armL,armR,held,legL,legR,torsoMat};
@@ -209,14 +230,19 @@ function avatar(o){const root=new THREE.Group();scene.add(root);const hip=new TH
     if(p.face)faceMat.map=FACES[p.face];};
   return A;}
 const hero=avatar({skin:'#f0d2b0',torsoMat:M('#fff',{map:hoodT}),arms:'#1f4fc9',legs:'#1f4fc9',beanie:'#1f4fc9',face:'smile'});
-const girl=avatar({skin:'#f2d0ad',torso:'#8e5bd6',arms:'#8e5bd6',legs:'#2f3540',hair:'pony',hairC:'#5a2f17',face:'smile'});
+const girl=avatar(outfit({skin:'#f2d0ad',hair:'pony',hairC:'#5a2f17',face:'smile'},['jersey','#8e5bd6','#ffd23f','23'],'skin',['shorts','#8e5bd6']));
 const P=(o)=>avatar(o);
-const tyler=P({skin:'#c98b5a',torso:'#e85d3a',legs:'#2f3540',hair:'short',hairC:'#1a1a1a',face:'grin'}),tylerGF=P({skin:'#f2d0ad',torso:'#ffd23f',legs:'#5a5f8a',hair:'long',hairC:'#e2b44a',face:'blush'});
+const tyler=P(outfit({skin:'#c98b5a',hair:'short',hairC:'#1a1a1a',face:'grin',cap:'#d9322a',capBack:true},['graphic','#1c1c22','#ffd23f','DRIP'],'#1c1c22',['joggers','#2f3540'])),tylerGF=P(outfit({skin:'#f2d0ad',hair:'long',hairC:'#e2b44a',face:'blush'},['heart','#ffd1e3','#ff3d6e'],'#ffd1e3',['jeans','#5a7ab8']));
 const bro=P({skin:'#f0d2b0',torso:'#4fbf6a',legs:'#2f3540',hair:'short',hairC:'#6b3b1f',face:'grin'}),broGF=P({skin:'#8d5b3a',torso:'#b57bff',legs:'#2f3540',hair:'long',hairC:'#1a1a1a',face:'blush'});
-const gpa=P({skin:'#f0d2b0',torso:'#8a6b4a',legs:'#4a4a4a',hair:'bald',hairC:'#e8e8e8',face:'grin'}),gma=P({skin:'#f2d0ad',torso:'#c9a0d6',legs:'#555',hair:'short',hairC:'#e8e8e8',face:'blush'});
+const gpa=P(outfit({skin:'#f0d2b0',hair:'bald',hairC:'#e8e8e8',face:'grin',cap:'#6b5a45'},['cardigan','#7a5a3a','#e8dcc6'],'#7a5a3a',['plain','#4a4a4a'])),gma=P(outfit({skin:'#f2d0ad',hair:'short',hairC:'#e8e8e8',face:'blush'},['cardigan','#b98fd0','#f4eef8'],'#b98fd0',['plain','#555']));
 const COUPLES=[];const CCOL=[['#e85d5d','#ffd23f'],['#5fc3e8','#ff9ac7'],['#9b7bd6','#7ad67a'],['#f0a040','#5f8fd6'],['#ffffff','#e85d5d'],['#3fbfa8','#ffb36b']];
 const SK=['#f0d2b0','#c98b5a','#8d5b3a','#f2d0ad','#e0ac69','#f0d2b0'];
-CCOL.forEach((c,i)=>COUPLES.push([P({skin:SK[i],torso:c[0],legs:'#2f3540',hair:'short',hairC:i%2?'#1a1a1a':'#6b3b1f',face:'grin'}),P({skin:SK[(i+2)%6],torso:c[1],legs:'#3d3f63',hair:'long',hairC:['#e2b44a','#1a1a1a','#6b3b1f','#b5401f'][i%4],face:'blush'})]));
+const BOYS=[[['stripes','#2f5fd0','#ffffff'],'#2f5fd0',['jeans','#3d5a86'],{cap:'#111',capBack:false}],[['plaid','#c0392b','#1c1c22'],'#c0392b',['jeans','#2f4060'],{}],[['jacket','#2e7d4f','#f4f4f4'],'#2e7d4f',['joggers','#22252b'],{phones:'#222'}],
+  [['graphic','#f2a33a','#1c1c22','SKATE'],'skin',['shorts','#3d4a66'],{bucket:'#f4e6c8'}],[['jersey','#1f6fd6','#ffffff','7'],'skin',['shorts','#1f6fd6'],{}],[['overalls','#fafafa','#3d6cb8'],'#fafafa',['jeans','#3d6cb8'],{cap:'#2e7d4f',capBack:true}]];
+const GIRLS=[[['heart','#ffd1e3','#ff3d6e'],'#ffd1e3',['jeans','#5a7ab8'],{}],[['stripes','#ffd23f','#ff7aa8'],'#ffd23f',['plain','#2f3540'],{}],[['jacket','#9b59b6','#ffffff'],'#9b59b6',['jeans','#3d5a86'],{}],
+  [['overalls','#ffffff','#ff8fb8'],'#ffffff',['shorts','#ff8fb8'],{bucket:'#ffd23f'}],[['graphic','#5fd3c4','#ffffff','LOVE'],'#5fd3c4',['joggers','#2f3540'],{}],[['plaid','#2e7d4f','#f4f4f4'],'#2e7d4f',['jeans','#2f4060'],{phones:'#ff6fa8'}]];
+CCOL.forEach((c,i)=>{const B=BOYS[i],G=GIRLS[i];COUPLES.push([P(outfit(Object.assign({skin:SK[i],hair:'short',hairC:i%2?'#1a1a1a':'#6b3b1f',face:'grin'},B[3]),B[0],B[1],B[2])),
+  P(outfit(Object.assign({skin:SK[(i+2)%6],hair:'long',hairC:['#e2b44a','#1a1a1a','#6b3b1f','#b5401f'][i%4],face:'blush'},G[3]),G[0],G[1],G[2]))]);});
 // props
 const juice=new THREE.Group();box(.5,.75,.35,M('#ffb02e'),0,0,0,juice);box(.06,.5,.06,M('#ff3d6e'),.12,.55,0,juice);
 const letter=new THREE.Mesh(new THREE.PlaneGeometry(1,.7),M('#fff8ee',{side:THREE.DoubleSide,emissive:'#333'}));scene.add(letter);
