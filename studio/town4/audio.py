@@ -18,6 +18,7 @@ for bar in range(int(D/(beat*4))+1):
         h=F(nz(.06),6000,'high')*np.exp(-T(.06)/.015);put(mus,h*.08,t0+b*beat+beat/2)
         if b%2==1:sn=F(nz(.2),1800,'low')*np.exp(-T(.2)/.06);put(mus,sn*.15,t0+b*beat)
 mus=F(mus,4500,'low')
+mus[:]=0  # old lo-fi bed replaced by music.wav (mixed in the final step)
 # dance hall: swap to a muffled party beat
 for s in SC.get('enter',[])+SC.get('stare',[]):
     a,b=int(s['t0']*SR),int(s['t1']*SR);d=np.arange(b-a)/SR;loop=np.zeros(b-a)
