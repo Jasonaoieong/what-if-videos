@@ -282,7 +282,7 @@ const S={
   talk(t,k){courtMood(.45);const gx=C.x+1.3,hx=C.x-1.3;hero.set({x:hx,z:C.z+1,ry:Math.PI/2,face:k<.45?'smile':'blush',armR:.5});girl.set({x:gx,z:C.z+1,ry:-Math.PI/2,face:k<.45?'smile':'grin',armL:.5});
     
     if(k<.45)look(V(C.x-4.6,5,C.z+6.8),V(gx,4.2,C.z+1));else look(V(C.x+4.6,5,C.z+6.8),V(hx,4.2,C.z+1));camera.fov=40;},
-  enter(t,k){hallLights(t);dancers(t,6,0,-6,{r:7});const o=1;doorL.position.x=-4.3;doorR.position.x=4.3;doorGlow.visible=true;backL.intensity=120;
+  enter(t,k){hallLights(t);dancers(t,6,0,-6,{r:7});const o=1;doorL.position.x=-4.3;doorR.position.x=4.3;doorGlow.visible=true;backL.intensity=25;
     const z=lerp(19,13,sm(k));couple([hero,girl],DH.x,z,Math.PI,t,{walk:k<.9,fa:'smile',fb:'smile'});look(V(DH.x+1,4.8,z-9),V(DH.x,3.8,z));camera.fov=44;},
   stare(t,k){hallLights(t,.25);hallL.intensity=40;doorGlow.visible=true;doorL.position.x=-4.3;doorR.position.x=4.3;backL.intensity=120;dancers(t,6,0,-6,{r:7,still:true});
     for(const pr of COUPLES.slice(0,6)){pr[0].faceMat.map=FACES.shock;pr[1].faceMat.map=FACES.shock;}
