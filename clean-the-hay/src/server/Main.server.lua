@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local HayGrid = require(script.Parent:WaitForChild("HayGrid"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local ToolVisuals = require(script.Parent:WaitForChild("ToolVisuals"))
 
 -- Remotes ---------------------------------------------------------------
 local remotes = Instance.new("Folder")
@@ -87,6 +88,7 @@ local function onPlayerAdded(player)
 	player:SetAttribute("Bag", 0)
 	player:SetAttribute("BagValue", 0)
 	player:SetAttribute("DataLoaded", loaded)
+	ToolVisuals.track(player)
 
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"

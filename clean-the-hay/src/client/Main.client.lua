@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
@@ -117,9 +118,54 @@ task.spawn(function()
 	end
 end)
 
+-- Tool swing (local only: tweens the grip weld the server made) ------------
+local gripBase = {} -- weld -> resting C0
+local SWING_DOWN = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SWING_UP = TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function swing()
+	local c = player.Character
+	local tool = c and c:FindFirstChild("HayTool")
+	local weld = tool and tool:FindFirstChild("HayGrip")
+	if not weld then
+		return
+	end
+	local base = gripBase[weld]
+	if not base then
+		base = weld.C0
+		gripBase[weld] = base
+	end
+	local down = TweenService:Create(weld, SWING_DOWN, { C0 = base * CFrame.Angles(math.rad(-40), 0, 0) })
+	down.Completed:Once(function()
+		TweenService:Create(weld, SWING_UP, { C0 = base }):Play()
+	end)
+	down:Play()
+end
+
+-- Basket glows while you're carrying hay and close to it ------------------
+local basketGlow = Instance.new("Highlight")
+basketGlow.FillColor = Color3.fromRGB(120, 255, 140)
+basketGlow.OutlineColor = Color3.fromRGB(255, 255, 255)
+basketGlow.FillTransparency = 0.6
+basketGlow.Enabled = false
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		local room = workspace:FindFirstChild("Bedroom")
+		local basket = room and room:FindFirstChild("SellBasket")
+		local root = rootPart()
+		if basket and basketGlow.Adornee ~= basket then
+			basketGlow.Adornee = basket
+			basketGlow.Parent = basket
+		end
+		basketGlow.Enabled = basket ~= nil and root ~= nil and (player:GetAttribute("Bag") or 0) > 0
+			and flatDist(root.Position, basket.Position) <= 30
+	end
+end)
+
 -- Server events -----------------------------------------------------------
 remotes.Notify.OnClientEvent:Connect(function(kind, a, b, c)
 	if kind == "Collected" then
+		swing()
 		UI.bagPulse()
 		Effects.sound("Collect", 0.35, 0.05)
 		if a >= 10 then

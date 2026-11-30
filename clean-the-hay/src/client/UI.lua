@@ -58,6 +58,28 @@ local function button(props, parent)
 	return b
 end
 
+-- Light-to-dark vertical sheen: cheap way to make flat frames look like candy buttons.
+local function sheen(parent)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)),
+	}, parent)
+end
+
+local function squish(btn)
+	local scale = btn:FindFirstChildOfClass("UIScale") or make("UIScale", {}, btn)
+	btn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.9 }):Play()
+		end
+	end)
+	btn.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end
+	end)
+end
+
 local function pop(inst)
 	local scale = inst:FindFirstChildOfClass("UIScale") or make("UIScale", {}, inst)
 	scale.Scale = 1.18
@@ -81,7 +103,8 @@ local function build()
 	local cashBox = make("Frame", { Size = UDim2.fromOffset(190, 54), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.fromRGB(60, 170, 70) }, gui)
 	corner(cashBox)
 	stroke(cashBox, 3)
-	refs.cash = text({ Size = UDim2.fromScale(1, 1), Text = "$0" }, cashBox)
+	sheen(cashBox)
+	refs.cash = text({ Size = UDim2.fromScale(1, 1), Text = "💰 $0" }, cashBox)
 	refs.cashBox = cashBox
 
 	-- Clean % (top-centre)
@@ -90,6 +113,7 @@ local function build()
 	stroke(prog, 3)
 	refs.progFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(120, 220, 255) }, prog)
 	corner(refs.progFill, 17)
+	sheen(refs.progFill)
 	refs.progText = text({ Size = UDim2.fromScale(1, 1), Text = "BEDROOM  0% CLEAN", ZIndex = 2 }, prog)
 
 	-- Toast (under progress)
@@ -102,6 +126,7 @@ local function build()
 	stroke(bag, 3)
 	refs.bagFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(236, 196, 90) }, bag)
 	corner(refs.bagFill, 18)
+	sheen(refs.bagFill)
 	refs.bagText = text({ Size = UDim2.fromScale(1, 1), Text = "BAG 0/8", ZIndex = 2 }, bag)
 	refs.bag = bag
 	refs.toolText = text({ AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(320, 26), Position = UDim2.new(0.5, 0, 1, -66), Text = "" }, gui)
@@ -117,12 +142,16 @@ local function build()
 		Text = "", TextColor3 = Color3.fromRGB(255, 230, 90), Visible = false }, gui)
 
 	-- Right-side buttons
-	local collectSize = isTouch and 130 or 96
+	local collectSize = isTouch and 150 or 116
 	refs.collect = button({ AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(collectSize, collectSize), Position = UDim2.new(1, -24, 1, -110),
-		Text = isTouch and "COLLECT" or "COLLECT\n(hold F)", BackgroundColor3 = Color3.fromRGB(236, 170, 50) }, gui)
+		Text = isTouch and "🌾\nCOLLECT" or "🌾\nCOLLECT\n(hold F)", BackgroundColor3 = Color3.fromRGB(255, 180, 50) }, gui)
 	refs.collect:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	sheen(refs.collect)
+	squish(refs.collect)
 	refs.shopBtn = button({ AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(110, 56), Position = UDim2.new(0, 12, 0.5, 0),
-		Text = "SHOP", BackgroundColor3 = Color3.fromRGB(255, 120, 170) }, gui)
+		Text = "🛒 SHOP", BackgroundColor3 = Color3.fromRGB(255, 120, 170) }, gui)
+	sheen(refs.shopBtn)
+	squish(refs.shopBtn)
 
 	-- Shop window
 	local shop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(560, 340), Position = UDim2.fromScale(0.5, 0.5),
@@ -168,7 +197,7 @@ end
 local cashShown = 0
 local cashValue = Instance.new("NumberValue")
 cashValue.Changed:Connect(function(v)
-	refs.cash.Text = "$" .. math.floor(v + 0.5)
+	refs.cash.Text = "💰 $" .. math.floor(v + 0.5)
 end)
 
 local function refreshShop()
@@ -195,7 +224,7 @@ local function refreshShop()
 	end
 	-- glow the shop button when something is affordable
 	local can = (nt and cash >= nt.price) or (nb and cash >= nb.price)
-	refs.shopBtn.Text = can and "SHOP!" or "SHOP"
+	refs.shopBtn.Text = can and "🛒 SHOP!" or "🛒 SHOP"
 	refs.shopBtn.BackgroundColor3 = can and Color3.fromRGB(255, 80, 150) or Color3.fromRGB(255, 150, 190)
 end
 
@@ -211,7 +240,7 @@ end
 
 local function refreshBag()
 	local bag, cap = player:GetAttribute("Bag") or 0, UI.capacity()
-	refs.bagText.Text = "BAG " .. bag .. "/" .. cap
+	refs.bagText.Text = "🌾 BAG " .. bag .. "/" .. cap
 	TweenService:Create(refs.bagFill, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.clamp(bag / cap, 0, 1), 1) }):Play()
 	refs.bagFill.BackgroundColor3 = bag >= cap and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(236, 196, 90)
 	refs.bagFull.Visible = bag >= cap

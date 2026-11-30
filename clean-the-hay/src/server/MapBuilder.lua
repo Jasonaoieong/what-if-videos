@@ -1,6 +1,9 @@
 -- Builds the Bedroom from code so the prototype runs without hand-made map parts.
 -- Later: replace with a hand-built map, keeping the part names (SellBasket, HayArea).
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Decor = require(script.Parent:WaitForChild("Decor"))
 
 local MapBuilder = {}
 
@@ -70,6 +73,44 @@ local function makeShopkeeper(cf, parent)
 	return prompt
 end
 
+-- Little market stall behind Hayley: counter, striped awning, sign.
+local function makeStall(model, base: Vector3)
+	local wood = Color3.fromRGB(150, 102, 70)
+	local cx = base.X - 2.6 -- counter sits between Hayley and the room
+	part({ Name = "StallCounter", Size = Vector3.new(1.6, 3, 7), Position = Vector3.new(cx, 1.55, base.Z), Material = Enum.Material.Wood, Color = wood }, model)
+	part({ Name = "CounterTop", Size = Vector3.new(2, 0.3, 7.4), Position = Vector3.new(cx, 3.2, base.Z), Color = Color3.fromRGB(255, 250, 245) }, model)
+	for _, dz in { -3.6, 3.6 } do
+		part({ Name = "StallPost", Size = Vector3.new(0.5, 9, 0.5), Position = Vector3.new(cx, 4.5, base.Z + dz), Color = Color3.fromRGB(255, 250, 245) }, model)
+	end
+	for k = 0, 5 do
+		part({ Name = "Awning", Size = Vector3.new(4, 0.3, 1.25),
+			CFrame = CFrame.new(cx + 0.6, 9, base.Z - 3.1 + k * 1.24) * CFrame.Angles(0, 0, math.rad(-18)),
+			Color = k % 2 == 0 and Color3.fromRGB(255, 130, 180) or Color3.fromRGB(255, 250, 245), Material = Enum.Material.Fabric, CanCollide = false }, model)
+	end
+	-- goods on the counter: tiny tool props
+	for k, c in { Color3.fromRGB(255, 200, 80), Color3.fromRGB(150, 225, 200), Color3.fromRGB(180, 150, 235) } do
+		part({ Name = "Goods", Size = Vector3.new(0.8, 0.8, 0.8), Position = Vector3.new(cx, 3.75, base.Z - 2.4 + k * 1.2), Color = c, CanCollide = false }, model)
+	end
+	local sign = part({ Name = "StallSign", Size = Vector3.new(0.3, 1.6, 6), Position = Vector3.new(cx - 1.2, 10.2, base.Z), Color = Color3.fromRGB(255, 130, 180) }, model)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Left -- faces -X, toward the room
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 50
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Text = "HAYLEY'S SHOP"
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.new(1, 1, 1)
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Color = Color3.fromRGB(120, 40, 80)
+	st.Parent = t
+	t.Parent = sg
+	sg.Parent = sign
+end
+
 -- Returns map info: model, origin (grid corner), cellsX, cellsZ, blocked rects, basket, shopPrompt
 function MapBuilder.buildBedroom(cellsX, cellsZ, cellSize)
 	local model = Instance.new("Model")
@@ -78,30 +119,16 @@ function MapBuilder.buildBedroom(cellsX, cellsZ, cellSize)
 	local w, d = cellsX * cellSize, cellsZ * cellSize
 	local landing, H = 14, 14
 	local totalD = d + landing
-	local wallColor = Color3.fromRGB(246, 205, 218)
 
 	-- Floor: hay area z in [-d/2, d/2], landing z in [d/2, d/2 + landing]. Floor top at y = 0.
 	part({ Name = "Floor", Size = Vector3.new(w, 1, totalD), Position = Vector3.new(0, -0.45, landing / 2), -- top at y=0.05 so it never z-fights a Baseplate at y=0
 		Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(176, 128, 88) }, model)
-	part({ Name = "WallBack", Size = Vector3.new(w + 2, H, 1), Position = Vector3.new(0, H / 2, -d / 2 - 0.5), Color = wallColor }, model)
-	part({ Name = "WallFront", Size = Vector3.new(w + 2, H, 1), Position = Vector3.new(0, H / 2, d / 2 + landing + 0.5), Color = wallColor }, model)
-	part({ Name = "WallLeft", Size = Vector3.new(1, H, totalD + 2), Position = Vector3.new(-w / 2 - 0.5, H / 2, landing / 2), Color = wallColor }, model)
-	part({ Name = "WallRight", Size = Vector3.new(1, H, totalD + 2), Position = Vector3.new(w / 2 + 0.5, H / 2, landing / 2), Color = wallColor }, model)
 	-- Rug strip marks where the hay starts
-	part({ Name = "Doormat", Size = Vector3.new(w, 0.1, 1.5), Position = Vector3.new(0, 0.05, d / 2 + 0.75),
+	part({ Name = "Doormat", Size = Vector3.new(w, 0.1, 1.5), Position = Vector3.new(0, 0.1, d / 2 + 0.75),
 		Material = Enum.Material.Fabric, Color = Color3.fromRGB(120, 80, 160), CanCollide = false }, model)
 
-	-- Furniture (hay can't be on these cells)
-	part({ Name = "Bed", Size = Vector3.new(8, 3, 12), Position = Vector3.new(-w / 2 + 4, 1.5, -d / 2 + 6),
-		Material = Enum.Material.Fabric, Color = Color3.fromRGB(255, 240, 245) }, model)
-	part({ Name = "Pillow", Size = Vector3.new(6, 1, 2.5), Position = Vector3.new(-w / 2 + 4, 3.5, -d / 2 + 1.8),
-		Material = Enum.Material.Fabric, Color = Color3.fromRGB(255, 180, 210) }, model)
-	part({ Name = "Dresser", Size = Vector3.new(6, 5, 3), Position = Vector3.new(w / 2 - 3, 2.5, -d / 2 + 1.5),
-		Material = Enum.Material.Wood, Color = Color3.fromRGB(140, 95, 65) }, model)
-	local blocked = {
-		{ -w / 2, -w / 2 + 8, -d / 2, -d / 2 + 12 },
-		{ w / 2 - 6, w / 2, -d / 2, -d / 2 + 3 },
-	}
+	-- Walls, furniture, lighting (hay can't be on furniture cells)
+	local blocked = Decor.furnish(model, w, d, landing, H)
 
 	-- Spawn on the landing, facing the hay. Turn off any template spawns (Baseplate has one at 0,0,0 = inside the hay).
 	for _, s in workspace:GetDescendants() do
@@ -126,11 +153,24 @@ function MapBuilder.buildBedroom(cellsX, cellsZ, cellSize)
 	spawn.Duration = 0
 	spawn.Parent = model
 
-	-- Sell basket
-	local basket = part({ Name = "SellBasket", Size = Vector3.new(5, 3, 5), Position = Vector3.new(-w / 2 + 4, 1.5, d / 2 + landing - 3),
-		Material = Enum.Material.Wood, Color = Color3.fromRGB(150, 100, 50) }, model)
+	-- Sell basket: woven tub full of hay, with a floor ring showing the sell zone
+	local bpos = Vector3.new(-w / 2 + 4, 1.6, d / 2 + landing - 3)
+	local basket = part({ Name = "SellBasket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 5, 5),
+		CFrame = CFrame.new(bpos) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Fabric, Color = Color3.fromRGB(196, 140, 80) }, model)
+	part({ Name = "BasketRim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 5.6, 5.6),
+		CFrame = CFrame.new(bpos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Wood, Color = Color3.fromRGB(130, 85, 50) }, model)
+	local fill = part({ Name = "BasketHay", Shape = Enum.PartType.Ball, Size = Vector3.new(4.6, 4.6, 4.6), Position = bpos + Vector3.new(0, 1.2, 0),
+		Material = Enum.Material.Grass, Color = Color3.fromRGB(236, 196, 96), CanCollide = false }, model)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Scale = Vector3.new(1, 0.45, 1)
+	mesh.Parent = fill
+	part({ Name = "SellRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, Config.SellReach * 2, Config.SellReach * 2),
+		CFrame = CFrame.new(bpos.X, 0.13, bpos.Z) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(110, 255, 140), Transparency = 0.75, CanCollide = false, CanQuery = false, CastShadow = false }, model)
 	label(basket, "SELL HAY", Color3.fromRGB(120, 255, 120))
 
+	makeStall(model, Vector3.new(w / 2 - 5, 0, d / 2 + landing / 2))
 	local shopPrompt = makeShopkeeper(CFrame.lookAt(Vector3.new(w / 2 - 5, 0, d / 2 + landing / 2), Vector3.new(0, 0, d / 2 + landing / 2)), model)
 
 	model.Parent = workspace
