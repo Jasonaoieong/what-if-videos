@@ -12,7 +12,7 @@ Config.CompleteBonus = 100
 Config.RegrowDelay = 12 -- seconds after completion before the room refills (prototype only)
 
 -- Selling
-Config.SellReach = 10 -- studs from basket centre
+Config.SellReach = 7 -- studs from basket centre (collecting is blocked within SellReach + 4)
 
 -- Tools: bought in order. radius = cells around target (0 = 1 cell, 1 = 3x3, 2 = 5x5)
 -- units = clumps taken per cell per action. cooldown = seconds between actions. range = studs from player.
@@ -41,13 +41,17 @@ Config.LostItems = {
 	{ name = "Secret Diary", reward = 60 },
 }
 
--- Placeholder sounds (built-in engine sounds). Swap for Creator Store sound IDs: "rbxassetid://123".
+-- Creator Store sounds (all free, checked to load). BagFull is still a built-in engine sound.
 Config.Sounds = {
-	Collect = "rbxasset://sounds/swoosh.wav",
-	Reveal = "rbxasset://sounds/electronicpingshort.wav",
-	Sell = "rbxasset://sounds/electronicpingshort.wav",
-	Buy = "rbxasset://sounds/electronicpingshort.wav",
+	Collect = "rbxassetid://9116146300", -- Kelp Impact Small (ProSoundEffects): soft poofy rustle
+	Reveal = "rbxassetid://4612374495", -- bling_diamond_pickup_3: clean-floor chime
+	Sell = "rbxassetid://134810204798705", -- Cash Register: cha-ching
+	Buy = "rbxassetid://71491555548135", -- Skybound_Gacha_GlowUp: upgrade sting
 	BagFull = "rbxasset://sounds/clickfast.wav",
+}
+-- Seconds to keep a sound before cutting it off (long clips overlap badly when spammed).
+Config.SoundCut = {
+	Collect = 0.45,
 }
 
 Config.ShopLines = {

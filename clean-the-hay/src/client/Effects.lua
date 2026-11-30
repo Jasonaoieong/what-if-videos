@@ -107,7 +107,7 @@ function Effects.sound(name, volume, minGap)
 	s.PlaybackSpeed = 0.9 + math.random() * 0.25
 	s.Parent = SoundService
 	s:Play()
-	Debris:AddItem(s, 3)
+	Debris:AddItem(s, Config.SoundCut and Config.SoundCut[name] or 3)
 end
 
 function Effects.punch(amount)
