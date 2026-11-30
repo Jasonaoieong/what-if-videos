@@ -73,6 +73,7 @@ end
 
 -- Collect loop ------------------------------------------------------------
 local lastSend = 0
+local lastTarget = nil -- where the last collect aimed; used for +N text and flying chunks
 RunService.Heartbeat:Connect(function()
 	if not (mouseHeld or autoHeld) then
 		return
@@ -100,6 +101,7 @@ RunService.Heartbeat:Connect(function()
 	end
 	if target then
 		lastSend = now
+		lastTarget = target
 		remotes.Collect:FireServer(target)
 	end
 end)
@@ -166,6 +168,13 @@ end)
 remotes.Notify.OnClientEvent:Connect(function(kind, a, b, c)
 	if kind == "Collected" then
 		swing()
+		if lastTarget then
+			Effects.floatText(lastTarget + Vector3.new(0, 3, 0), "+" .. a, b and Color3.fromRGB(255, 215, 60) or Color3.fromRGB(255, 255, 255))
+			local root = rootPart()
+			if root then
+				Effects.flyChunks(lastTarget + Vector3.new(0, 1.5, 0), root, math.clamp(a, 1, 6), b)
+			end
+		end
 		UI.bagPulse()
 		Effects.sound("Collect", 0.35, 0.05)
 		if a >= 10 then

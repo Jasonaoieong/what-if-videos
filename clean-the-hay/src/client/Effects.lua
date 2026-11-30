@@ -110,6 +110,83 @@ function Effects.sound(name, volume, minGap)
 	Debris:AddItem(s, Config.SoundCut and Config.SoundCut[name] or 3)
 end
 
+-- "+3" that pops up over the hay and floats away.
+function Effects.floatText(pos: Vector3, text, color)
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Position = pos + Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(120, 60)
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Text = text
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = color or Color3.new(1, 1, 1)
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Color = Color3.fromRGB(90, 55, 20)
+	st.Parent = t
+	local sc = Instance.new("UIScale")
+	sc.Scale = 0.4
+	sc.Parent = t
+	t.Parent = bb
+	bb.Parent = anchor
+	anchor.Parent = workspace
+	TweenService:Create(sc, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	TweenService:Create(anchor, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = anchor.Position + Vector3.new(0, 3, 0) }):Play()
+	TweenService:Create(t, info, { TextTransparency = 1 }):Play()
+	TweenService:Create(st, info, { Transparency = 1 }):Play()
+	Debris:AddItem(anchor, 0.9)
+end
+
+-- Little hay balls that arc from the pile into the player's sack.
+function Effects.flyChunks(from: Vector3, root: BasePart, count, golden)
+	for k = 1, count do
+		local p = Instance.new("Part")
+		p.Shape = Enum.PartType.Ball
+		p.Size = Vector3.one * (0.5 + math.random() * 0.3)
+		p.Color = golden and Color3.fromRGB(255, 200, 40) or Color3.fromRGB(250, 205, 90)
+		p.Material = golden and Enum.Material.Foil or Enum.Material.Grass
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Position = from + Vector3.new(math.random() * 2 - 1, math.random(), math.random() * 2 - 1)
+		p.Parent = workspace
+		local start = p.Position
+		local delay = (k - 1) * 0.03
+		local t0 = os.clock() + delay
+		local dur = 0.35
+		local conn
+		conn = game:GetService("RunService").RenderStepped:Connect(function()
+			local a = (os.clock() - t0) / dur
+			if a < 0 then
+				return
+			end
+			if a >= 1 or not root.Parent then
+				conn:Disconnect()
+				p:Destroy()
+				return
+			end
+			local target = (root.CFrame * CFrame.new(0, 0.5, 1)).Position -- the sack on her back
+			local arc = Vector3.new(0, math.sin(a * math.pi) * 3, 0)
+			p.Position = start:Lerp(target, a * a) + arc
+			p.Size = Vector3.one * (0.7 * (1 - a * 0.6))
+		end)
+	end
+end
+
 function Effects.punch(amount)
 	local cam = workspace.CurrentCamera
 	cam.FieldOfView = BASE_FOV + amount

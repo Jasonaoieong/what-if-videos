@@ -134,7 +134,7 @@ local function build()
 		Text = "BAG FULL!  Sell at the basket", TextColor3 = Color3.fromRGB(255, 90, 90), Visible = false }, gui)
 
 	-- Cash popup
-	refs.popup = text({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(300, 70), Position = UDim2.fromScale(0.5, 0.42),
+	refs.popup = text({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(460, 110), Position = UDim2.fromScale(0.5, 0.42),
 		Text = "", TextColor3 = Color3.fromRGB(120, 255, 120), Visible = false }, gui)
 
 	-- Big centre banner (map complete)

@@ -11,17 +11,17 @@ local pool = {}
 local folder
 
 local HAY_COLORS = {
-	Color3.fromRGB(236, 200, 100),
-	Color3.fromRGB(222, 182, 80),
-	Color3.fromRGB(244, 212, 124),
-	Color3.fromRGB(214, 172, 72),
+	Color3.fromRGB(255, 208, 90),
+	Color3.fromRGB(245, 190, 60),
+	Color3.fromRGB(255, 222, 120),
+	Color3.fromRGB(235, 178, 55),
 }
 local GOLD = Color3.fromRGB(255, 196, 30)
 local SHRINK = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local SETTLE = TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local function heightFor(u)
-	return 0.5 + u * 0.4
+	return 0.7 + u * 0.55 -- full cell ~waist deep
 end
 
 function HayRenderer.cellCenter(i)

@@ -232,8 +232,8 @@ function Decor.lighting()
 	bloom.Size = 24
 	bloom.Threshold = 0.95
 	local cc = ensure("ColorCorrectionEffect", "HayColor")
-	cc.Saturation = 0.15
-	cc.Contrast = 0.08
+	cc.Saturation = 0.3
+	cc.Contrast = 0.12
 	cc.Brightness = 0.02
 	cc.TintColor = Color3.fromRGB(255, 246, 236)
 end

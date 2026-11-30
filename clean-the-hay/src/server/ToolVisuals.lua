@@ -121,17 +121,92 @@ function ToolVisuals.equip(player)
 	model.Parent = character
 end
 
+-- Burlap sack on the back that swells as the bag fills.
+local function sackSize(player)
+	local bag = Config.Bags[player:GetAttribute("BagLevel") or 1]
+	local fill = bag and math.clamp((player:GetAttribute("Bag") or 0) / bag.capacity, 0, 1) or 0
+	return 1.1 + fill * 1.2
+end
+
+function ToolVisuals.updateSack(player)
+	local character = player.Character
+	local sack = character and character:FindFirstChild("HaySack")
+	if not sack then
+		return
+	end
+	local size = sackSize(player)
+	sack.Size = Vector3.new(size, size * 1.1, size * 0.8)
+	sack.HayFill.Size = Vector3.new(size * 0.8, size * 0.35, size * 0.65)
+	-- keep the sack resting against the back as it grows
+	sack.SackWeld.C0 = CFrame.new(0, 0.1 + size * 0.15, 0.55 + size * 0.4)
+	sack.HayFill.FillWeld.C0 = CFrame.new(0, size * 0.5, 0)
+end
+
+function ToolVisuals.equipSack(player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	if not torso or character:FindFirstChild("HaySack") then
+		return
+	end
+	local sack = Instance.new("Part")
+	sack.Name = "HaySack"
+	sack.Color = Color3.fromRGB(190, 150, 100)
+	sack.Material = Enum.Material.Fabric
+	sack.CanCollide = false
+	sack.CanQuery = false
+	sack.CanTouch = false
+	sack.Massless = true
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = sack
+	local w = Instance.new("Weld")
+	w.Name = "SackWeld"
+	w.Part0 = torso
+	w.Part1 = sack
+	w.Parent = sack
+
+	local fill = Instance.new("Part")
+	fill.Name = "HayFill"
+	fill.Color = Color3.fromRGB(250, 205, 90)
+	fill.Material = Enum.Material.Grass
+	fill.CanCollide = false
+	fill.CanQuery = false
+	fill.CanTouch = false
+	fill.Massless = true
+	local fm = Instance.new("SpecialMesh")
+	fm.MeshType = Enum.MeshType.Sphere
+	fm.Parent = fill
+	local fw = Instance.new("Weld")
+	fw.Name = "FillWeld"
+	fw.Part0 = sack
+	fw.Part1 = fill
+	fw.Parent = fill
+	fill.Parent = sack
+	sack.Parent = character
+	ToolVisuals.updateSack(player)
+end
+
 function ToolVisuals.track(player)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Humanoid")
 		task.wait() -- let the rig finish assembling
 		ToolVisuals.equip(player)
+		ToolVisuals.equipSack(player)
 	end)
 	player:GetAttributeChangedSignal("ToolLevel"):Connect(function()
 		ToolVisuals.equip(player)
 	end)
+	for _, attr in { "Bag", "BagLevel" } do
+		player:GetAttributeChangedSignal(attr):Connect(function()
+			ToolVisuals.updateSack(player)
+		end)
+	end
 	if player.Character then
 		ToolVisuals.equip(player)
+		ToolVisuals.equipSack(player)
 	end
 end
 
