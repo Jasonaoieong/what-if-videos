@@ -265,8 +265,12 @@ function UI.cashPopup(amount)
 	p.Visible = true
 	p.Position = UDim2.fromScale(0.5, 0.45)
 	p.TextTransparency = 0
+	local st = p:FindFirstChildOfClass("UIStroke")
+	st.Transparency = 0
 	pop(p)
-	TweenService:Create(p, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.33), TextTransparency = 1 }):Play()
+	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(p, info, { Position = UDim2.fromScale(0.5, 0.33), TextTransparency = 1 }):Play()
+	TweenService:Create(st, info, { Transparency = 1 }):Play() -- stroke must fade too or the outline stays on screen
 end
 
 function UI.flashBagFull()

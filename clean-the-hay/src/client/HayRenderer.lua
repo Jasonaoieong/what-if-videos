@@ -16,12 +16,12 @@ local HAY_COLORS = {
 	Color3.fromRGB(244, 212, 124),
 	Color3.fromRGB(214, 172, 72),
 }
-local GOLD = Color3.fromRGB(255, 210, 40)
+local GOLD = Color3.fromRGB(255, 196, 30)
 local SHRINK = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local SETTLE = TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local function heightFor(u)
-	return 0.5 + u * 0.8
+	return 0.6 + u * 0.5
 end
 
 function HayRenderer.cellCenter(i)
@@ -47,6 +47,11 @@ local function getPart()
 		p.CastShadow = false
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
+		-- Sphere mesh turns each cell into a soft mound; overlapping mounds read as one hay pile.
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Scale = Vector3.new(1.45, 1.5, 1.45)
+		m.Parent = p
 	end
 	return p
 end
@@ -83,7 +88,7 @@ local function setCell(i, u, animate)
 		parts[i] = p
 		local golden = goldenSet[i]
 		p.Color = golden and GOLD or HAY_COLORS[(i * 7) % #HAY_COLORS + 1]
-		p.Material = golden and Enum.Material.Neon or Enum.Material.Fabric
+		p.Material = golden and Enum.Material.Foil or Enum.Material.Grass -- Grass texture reads as straw
 		p.Size = size
 		p.CFrame = cellCF(i, h)
 		p.Parent = folder
