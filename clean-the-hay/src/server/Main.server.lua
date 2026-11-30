@@ -147,6 +147,10 @@ CollectRE.OnServerEvent:Connect(function(player, pos)
 	if not root or flatDist(pos, root.Position) > tool.range + 4 then
 		return
 	end
+	-- No collecting while standing in the sell zone, or auto-sell empties the bag every clump and bag size stops mattering.
+	if flatDist(root.Position, map.basket.Position) <= Config.SellReach + 4 then
+		return
+	end
 
 	local bag = player:GetAttribute("Bag")
 	if not bag then

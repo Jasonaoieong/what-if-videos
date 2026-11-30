@@ -81,7 +81,7 @@ function MapBuilder.buildBedroom(cellsX, cellsZ, cellSize)
 	local wallColor = Color3.fromRGB(246, 205, 218)
 
 	-- Floor: hay area z in [-d/2, d/2], landing z in [d/2, d/2 + landing]. Floor top at y = 0.
-	part({ Name = "Floor", Size = Vector3.new(w, 1, totalD), Position = Vector3.new(0, -0.5, landing / 2),
+	part({ Name = "Floor", Size = Vector3.new(w, 1, totalD), Position = Vector3.new(0, -0.45, landing / 2), -- top at y=0.05 so it never z-fights a Baseplate at y=0
 		Material = Enum.Material.WoodPlanks, Color = Color3.fromRGB(176, 128, 88) }, model)
 	part({ Name = "WallBack", Size = Vector3.new(w + 2, H, 1), Position = Vector3.new(0, H / 2, -d / 2 - 0.5), Color = wallColor }, model)
 	part({ Name = "WallFront", Size = Vector3.new(w + 2, H, 1), Position = Vector3.new(0, H / 2, d / 2 + landing + 0.5), Color = wallColor }, model)
@@ -103,7 +103,19 @@ function MapBuilder.buildBedroom(cellsX, cellsZ, cellSize)
 		{ w / 2 - 6, w / 2, -d / 2, -d / 2 + 3 },
 	}
 
-	-- Spawn on the landing, facing the hay
+	-- Spawn on the landing, facing the hay. Turn off any template spawns (Baseplate has one at 0,0,0 = inside the hay).
+	for _, s in workspace:GetDescendants() do
+		if s:IsA("SpawnLocation") then
+			s.Enabled = false
+			s.Transparency = 1
+			s.CanCollide = false
+			for _, d in s:GetChildren() do
+				if d:IsA("Decal") then
+					d.Transparency = 1
+				end
+			end
+		end
+	end
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Anchored = true
 	spawn.Neutral = true
@@ -115,7 +127,7 @@ function MapBuilder.buildBedroom(cellsX, cellsZ, cellSize)
 	spawn.Parent = model
 
 	-- Sell basket
-	local basket = part({ Name = "SellBasket", Size = Vector3.new(5, 3, 5), Position = Vector3.new(-w / 2 + 5, 1.5, d / 2 + landing / 2),
+	local basket = part({ Name = "SellBasket", Size = Vector3.new(5, 3, 5), Position = Vector3.new(-w / 2 + 4, 1.5, d / 2 + landing - 3),
 		Material = Enum.Material.Wood, Color = Color3.fromRGB(150, 100, 50) }, model)
 	label(basket, "SELL HAY", Color3.fromRGB(120, 255, 120))
 
