@@ -71,6 +71,20 @@ local BUILDERS = {
 			piece(m, h, Vector3.new(0.14, 0.14, 1.8), CFrame.new(k * 0.7, 0, -6.4), METAL, Enum.Material.Metal)
 		end
 	end,
+	Blower = function(m, h)
+		piece(m, h, Vector3.new(1.4, 1.6, 2), CFrame.new(0, 0.3, -0.4), MINT)
+		piece(m, h, Vector3.new(1.42, 0.25, 2.02), CFrame.new(0, 0.6, -0.4), PINK, Enum.Material.Neon)
+		piece(m, h, Vector3.new(0.7, 0.7, 3.4), CFrame.new(0, 0, -3), Color3.fromRGB(255, 220, 120))
+		piece(m, h, Vector3.new(1.1, 1.1, 0.4), CFrame.new(0, 0, -4.8), PINK)
+	end,
+	Tornado = function(m, h)
+		piece(m, h, Vector3.new(0.3, 0.3, 2.5), CFrame.new(0, 0, -1.2), METAL, Enum.Material.Metal)
+		for k = 0, 3 do
+			local r = 0.6 + k * 0.45
+			piece(m, h, Vector3.new(r * 2, 0.35, r * 2), CFrame.new(0, -0.2 + k * 0.5, -3.4) * CFrame.Angles(0, k * 0.6, 0),
+				Color3.fromRGB(170, 230, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+		end
+	end,
 	Vacuum = function(m, h)
 		piece(m, h, Vector3.new(1.3, 1.3, 2.2), CFrame.new(0, 0.2, -0.6), LILAC)
 		piece(m, h, Vector3.new(1.32, 0.3, 2.22), CFrame.new(0, 0.2, -0.6), Color3.fromRGB(255, 230, 120), Enum.Material.Neon)

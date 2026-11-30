@@ -158,8 +158,8 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(255, 236, 200), Visible = false }, gui)
 	corner(shop, 20)
 	stroke(shop, 4)
-	make("UISizeConstraint", { MaxSize = Vector2.new(560, 340) }, shop)
-	make("UIAspectRatioConstraint", { AspectRatio = 560 / 340 }, shop)
+	make("UISizeConstraint", { MaxSize = Vector2.new(780, 360) }, shop)
+	make("UIAspectRatioConstraint", { AspectRatio = 780 / 360 }, shop)
 	shop.Size = UDim2.new(0.92, 0, 0.92, 0)
 	text({ Size = UDim2.new(1, -80, 0, 50), Position = UDim2.fromOffset(16, 10), Text = "Hayley's Hay Shop", TextColor3 = Color3.fromRGB(255, 130, 180), TextXAlignment = Enum.TextXAlignment.Left }, shop)
 	local close = button({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(52, 52), Position = UDim2.new(1, -10, 0, 10), Text = "X", BackgroundColor3 = Color3.fromRGB(230, 70, 70) }, shop)
@@ -169,7 +169,7 @@ local function build()
 	refs.shop = shop
 
 	local function card(x, title)
-		local c = make("Frame", { Size = UDim2.new(0.46, 0, 0.7, 0), Position = UDim2.new(x, 0, 0.24, 0), BackgroundColor3 = Color3.fromRGB(255, 250, 238) }, shop)
+		local c = make("Frame", { Size = UDim2.new(0.305, 0, 0.7, 0), Position = UDim2.new(x, 0, 0.24, 0), BackgroundColor3 = Color3.fromRGB(255, 250, 238) }, shop)
 		corner(c, 16)
 		stroke(c, 3)
 		text({ Size = UDim2.new(1, -16, 0.16, 0), Position = UDim2.new(0, 8, 0.03, 0), Text = title, TextColor3 = Color3.fromRGB(140, 90, 40) }, c)
@@ -179,8 +179,12 @@ local function build()
 		local buy = button({ Size = UDim2.new(1, -24, 0.26, 0), Position = UDim2.new(0, 12, 0.68, 0), Text = "", BackgroundColor3 = Color3.fromRGB(70, 190, 80) }, c)
 		return name, desc, buy
 	end
-	refs.toolName, refs.toolDesc, refs.toolBuy = card(0.03, "NEXT TOOL")
-	refs.bagName, refs.bagDesc, refs.bagBuy = card(0.51, "BIGGER BAG")
+	refs.toolName, refs.toolDesc, refs.toolBuy = card(0.025, "NEXT TOOL")
+	refs.bagName, refs.bagDesc, refs.bagBuy = card(0.3475, "BIGGER BAG")
+	refs.rbName, refs.rbDesc, refs.rbBuy = card(0.67, "REBIRTH")
+	refs.rbBuy.Activated:Connect(function()
+		remotes.Buy:FireServer("Rebirth")
+	end)
 
 	refs.toolBuy.Activated:Connect(function()
 		remotes.Buy:FireServer("Tool")
@@ -222,8 +226,14 @@ local function refreshShop()
 		refs.bagName.Text, refs.bagDesc.Text, refs.bagBuy.Text = "Biggest bag!", "", "MAXED"
 		refs.bagBuy.BackgroundColor3 = Color3.fromRGB(150, 150, 150)
 	end
+	local rebirths = player:GetAttribute("Rebirths") or 0
+	local rbPrice = Config.RebirthBasePrice * (rebirths + 1)
+	refs.rbName.Text = "Rebirth #" .. (rebirths + 1)
+	refs.rbDesc.Text = "Cash x" .. string.format("%.1f", 1 + (rebirths + 1) * Config.RebirthBoost) .. " forever (resets progress)"
+	refs.rbBuy.Text = "$" .. rbPrice
+	refs.rbBuy.BackgroundColor3 = cash >= rbPrice and Color3.fromRGB(170, 110, 255) or Color3.fromRGB(150, 150, 150)
 	-- glow the shop button when something is affordable
-	local can = (nt and cash >= nt.price) or (nb and cash >= nb.price)
+	local can = (nt and cash >= nt.price) or (nb and cash >= nb.price) or cash >= rbPrice
 	refs.shopBtn.Text = can and "🛒 SHOP!" or "🛒 SHOP"
 	refs.shopBtn.BackgroundColor3 = can and Color3.fromRGB(255, 80, 150) or Color3.fromRGB(255, 150, 190)
 end
@@ -252,9 +262,19 @@ local function refreshTool()
 	refreshShop()
 end
 
+local currentRoom = "Bedroom"
+local function roomName(id)
+	for _, r in Config.Rooms do
+		if r.id == id then
+			return r.name
+		end
+	end
+	return id
+end
+
 local function refreshProgress()
-	local pct = workspace:GetAttribute("CleanPercent") or 0
-	local name = string.upper(workspace:GetAttribute("MapName") or "")
+	local pct = workspace:GetAttribute("Clean_" .. currentRoom) or 0
+	local name = string.upper(roomName(currentRoom))
 	refs.progText.Text = name .. "  " .. pct .. "% CLEAN"
 	TweenService:Create(refs.progFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(pct / 100, 1) }):Play()
 end
@@ -312,9 +332,16 @@ function UI.bagPulse()
 	pop(refs.bag)
 end
 
-function UI.celebrate(bonus)
+function UI.setRoom(id)
+	if id ~= currentRoom then
+		currentRoom = id
+		refreshProgress()
+	end
+end
+
+function UI.celebrate(bonus, room, custom)
 	local b = refs.banner
-	b.Text = string.upper(workspace:GetAttribute("MapName") or "Room") .. " CLEAN!  +$" .. bonus
+	b.Text = custom or (string.upper(room or "Room") .. " CLEAN!  +$" .. bonus)
 	b.Visible = true
 	pop(b)
 	task.delay(4, function()
@@ -340,7 +367,12 @@ function UI.init(config, r, fx, onCollectHold)
 		player:GetAttributeChangedSignal(attr):Connect(fn)
 	end
 	player:GetAttributeChangedSignal("BagLevel"):Connect(refreshShop)
-	workspace:GetAttributeChangedSignal("CleanPercent"):Connect(refreshProgress)
+	workspace.AttributeChanged:Connect(function(name)
+		if name == "Clean_" .. currentRoom then
+			refreshProgress()
+		end
+	end)
+	player:GetAttributeChangedSignal("Rebirths"):Connect(refreshShop)
 	cashValue.Value = player:GetAttribute("Cash") or 0
 	cashShown = cashValue.Value
 	refreshCash()

@@ -1,12 +1,10 @@
--- Draws the hay locally from the server's grid data. Parts are pooled and never replicated.
+-- Draws the hay locally from the server's grid data, one grid per room. Parts are pooled and never replicated.
 local TweenService = game:GetService("TweenService")
 
 local HayRenderer = {}
 
 local remotes, Effects
-local grid -- snapshot from server
-local goldenSet = {}
-local parts = {} -- cell index -> { Part, Part, Part } (mounds)
+local rooms = {} -- roomId -> { grid, golden = set, parts = cell -> {Part...}, specs = cell -> mound specs }
 local pool = {}
 local folder
 
@@ -24,55 +22,60 @@ local function heightFor(u)
 	return 0.7 + u * 0.55 -- full cell ~waist deep
 end
 
-function HayRenderer.cellCenter(i)
-	local x = (i - 1) % grid.cellsX
-	local z = (i - 1) // grid.cellsX
-	return grid.origin + Vector3.new((x + 0.5) * grid.cellSize, 0, (z + 0.5) * grid.cellSize)
+local function cellCenter(R, i)
+	local g = R.grid
+	local x = (i - 1) % g.cellsX
+	local z = (i - 1) // g.cellsX
+	return g.origin + Vector3.new((x + 0.5) * g.cellSize, 0, (z + 0.5) * g.cellSize)
 end
 
 -- Each cell is drawn as a few overlapping mounds so the hay reads as loose clumps, not tiles.
--- Mound layout is seeded by cell index, so every client draws the same pile.
+-- Mound layout is seeded by cell position, so every client draws the same pile.
 local MOUNDS = {
-	{ ox = 0, oz = 0, m = 1.0, hm = 1.0 }, -- main clump
+	{ m = 1.0, hm = 1.0 }, -- main clump
 	{ m = 0.62, hm = 0.75 }, -- side clumps get a random offset per cell
 	{ m = 0.5, hm = 0.6 },
 }
-local specs = {} -- cell index -> per-mound {ox, oz, m, hm, rot, color}
 
-local function specFor(i)
-	local sp = specs[i]
+local function specFor(R, i)
+	local sp = R.specs[i]
 	if sp then
 		return sp
 	end
-	local r = Random.new(i * 7919)
+	local c = cellCenter(R, i)
+	local r = Random.new(math.floor(c.X * 131 + c.Z * 7919))
 	sp = {}
 	for k, base in MOUNDS do
 		local a = r:NextNumber(0, math.pi * 2)
 		local dist = k == 1 and r:NextNumber(0, 0.25) or r:NextNumber(0.55, 0.85)
 		sp[k] = {
-			ox = math.cos(a) * dist * grid.cellSize * 0.5,
-			oz = math.sin(a) * dist * grid.cellSize * 0.5,
+			ox = math.cos(a) * dist * R.grid.cellSize * 0.5,
+			oz = math.sin(a) * dist * R.grid.cellSize * 0.5,
 			m = base.m * r:NextNumber(0.9, 1.15),
 			hm = base.hm * r:NextNumber(0.85, 1.2),
 			rot = CFrame.Angles(r:NextNumber(-0.12, 0.12), r:NextNumber(0, math.pi * 2), r:NextNumber(-0.12, 0.12)),
 			color = HAY_COLORS[r:NextInteger(1, #HAY_COLORS)],
 		}
 	end
-	specs[i] = sp
+	R.specs[i] = sp
 	return sp
 end
 
 -- Visual only: piles bank up against the walls (server clump counts are unchanged).
-local function wallBoost(i)
-	local x = (i - 1) % grid.cellsX
-	local z = (i - 1) // grid.cellsX
-	local edge = math.min(x, z, grid.cellsX - 1 - x) -- back + side walls only; the front edge faces the open landing
+local function wallBoost(R, i)
+	local g = R.grid
+	local x = (i - 1) % g.cellsX
+	local z = (i - 1) // g.cellsX
+	local edge = math.min(x, z, g.cellsX - 1 - x, g.cellsZ - 1 - z)
+	if R.id == "Bedroom" then
+		edge = math.min(x, z, g.cellsX - 1 - x) -- the Bedroom's front edge faces the open landing
+	end
 	return 1 + math.max(0, 3 - edge) * 0.18
 end
 
-local function moundCF(i, k, h)
-	local c = HayRenderer.cellCenter(i)
-	local sp = specFor(i)[k]
+local function moundCF(R, i, k, h)
+	local c = cellCenter(R, i)
+	local sp = specFor(R, i)[k]
 	return CFrame.new(c.X + sp.ox, c.Y + h / 2 - 0.15, c.Z + sp.oz) * sp.rot
 end
 
@@ -100,15 +103,15 @@ local function release(p)
 	table.insert(pool, p)
 end
 
-local function setCell(i, u, animate)
-	local list = parts[i]
+local function setCell(R, i, u, animate)
+	local list = R.parts[i]
 	if u <= 0 then
 		if list then
-			parts[i] = nil
+			R.parts[i] = nil
 			for k, p in list do
 				if animate then
 					local flat = Vector3.new(p.Size.X * 1.1, 0.05, p.Size.Z * 1.1)
-					local tw = TweenService:Create(p, SHRINK, { Size = flat, CFrame = moundCF(i, k, 0.05) })
+					local tw = TweenService:Create(p, SHRINK, { Size = flat, CFrame = moundCF(R, i, k, 0.05) })
 					tw.Completed:Once(function()
 						release(p)
 					end)
@@ -121,19 +124,17 @@ local function setCell(i, u, animate)
 		return
 	end
 
-	local h = heightFor(u) * wallBoost(i)
-	local s = grid.cellSize
-	local golden = goldenSet[i]
-	local sp = specFor(i)
-	local fresh = list == nil
-	if fresh then
+	local h = heightFor(u) * wallBoost(R, i)
+	local s = R.grid.cellSize
+	local golden = R.golden[i]
+	if not list then
 		list = {}
-		parts[i] = list
+		R.parts[i] = list
 	end
-	for k, m in sp do
+	for k, m in specFor(R, i) do
 		local mh = h * m.hm
 		local size = Vector3.new(s * m.m, mh, s * m.m)
-		local cf = moundCF(i, k, mh)
+		local cf = moundCF(R, i, k, mh)
 		local p = list[k]
 		if not p then
 			p = getPart()
@@ -152,21 +153,32 @@ local function setCell(i, u, animate)
 	end
 end
 
-function HayRenderer.reload()
-	for _, list in parts do
-		for _, p in list do
-			release(p)
+local function loadRoom(id, snap)
+	local R = rooms[id]
+	if R then
+		for _, list in R.parts do
+			for _, p in list do
+				release(p)
+			end
 		end
 	end
-	parts = {}
-	specs = {}
-	grid = remotes:WaitForChild("GetHaySnapshot"):InvokeServer()
-	goldenSet = {}
-	for _, i in grid.golden do
-		goldenSet[i] = true
+	R = { id = id, grid = snap, golden = {}, parts = {}, specs = {} }
+	rooms[id] = R
+	for _, i in snap.golden do
+		R.golden[i] = true
 	end
-	for i, u in grid.units do
-		setCell(i, u, false)
+	for i, u in snap.units do
+		setCell(R, i, u, false)
+	end
+end
+
+-- Reload one room (after it regrows) or every room.
+function HayRenderer.reload(onlyId)
+	local all = remotes:WaitForChild("GetHaySnapshot"):InvokeServer()
+	for id, snap in all do
+		if not onlyId or id == onlyId then
+			loadRoom(id, snap)
+		end
 	end
 end
 
@@ -177,25 +189,26 @@ function HayRenderer.init(r, fx)
 	folder.Parent = workspace
 	HayRenderer.reload()
 
-	remotes:WaitForChild("HayDelta").OnClientEvent:Connect(function(idx, vals)
-		if not grid then
+	remotes:WaitForChild("HayDelta").OnClientEvent:Connect(function(id, idx, vals)
+		local R = rooms[id]
+		if not R then
 			return
 		end
 		local fx = 0
 		for k = 1, #idx do
 			local i, u = idx[k], vals[k]
-			local old = grid.units[i] or 0
-			grid.units[i] = u
-			setCell(i, u, true)
+			local old = R.grid.units[i] or 0
+			R.grid.units[i] = u
+			setCell(R, i, u, true)
 			if u < old and fx < 10 then
 				fx += 1
-				local top = HayRenderer.cellCenter(i) + Vector3.new(0, heightFor(old), 0)
-				Effects.burst(goldenSet[i] and "Gold" or "Hay", top, goldenSet[i] and 14 or 8)
+				local top = cellCenter(R, i) + Vector3.new(0, heightFor(old), 0)
+				Effects.burst(R.golden[i] and "Gold" or "Hay", top, R.golden[i] and 14 or 8)
 				Effects.burst("Dust", top, 2)
 			end
 			if u == 0 and old > 0 then
 				-- the main dopamine hit: clean floor appears
-				Effects.burst("Sparkle", HayRenderer.cellCenter(i) + Vector3.new(0, 0.3, 0), 4)
+				Effects.burst("Sparkle", cellCenter(R, i) + Vector3.new(0, 0.3, 0), 4)
 				Effects.sound("Reveal", 0.25, 0.08)
 			end
 		end
@@ -206,17 +219,29 @@ function HayRenderer.isHayPart(inst)
 	return inst and inst.Parent == folder
 end
 
--- Nearest cell with hay within range (studs, flat). Returns its centre or nil.
-function HayRenderer.nearestHay(pos: Vector3, range)
-	if not grid then
-		return nil
+-- Room id whose hay area contains pos (flat), or nil.
+function HayRenderer.roomAt(pos: Vector3)
+	for id, R in rooms do
+		local g = R.grid
+		local lx, lz = pos.X - g.origin.X, pos.Z - g.origin.Z
+		if lx >= 0 and lz >= 0 and lx < g.cellsX * g.cellSize and lz < g.cellsZ * g.cellSize then
+			return id
+		end
 	end
+end
+
+-- Nearest cell with hay within range (studs, flat) in rooms allowed(id) says yes to. Returns its centre or nil.
+function HayRenderer.nearestHay(pos: Vector3, range, allowed)
 	local best, bestD = nil, range
-	for i in parts do
-		local c = HayRenderer.cellCenter(i)
-		local d = Vector3.new(c.X - pos.X, 0, c.Z - pos.Z).Magnitude
-		if d <= bestD then
-			best, bestD = c, d
+	for id, R in rooms do
+		if allowed == nil or allowed(id) then
+			for i in R.parts do
+				local c = cellCenter(R, i)
+				local d = Vector3.new(c.X - pos.X, 0, c.Z - pos.Z).Magnitude
+				if d <= bestD then
+					best, bestD = c, d
+				end
+			end
 		end
 	end
 	return best

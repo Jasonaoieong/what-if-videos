@@ -41,27 +41,52 @@ local function upright(pos)
 	return CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
 end
 
+-- A wall slab plus two-tone wainscot, chair rail and baseboard on its inner face.
+local function trimmedWall(model, name, size, pos, inward, wallColor, lowerColor)
+	part({ Name = name, Size = size, Position = pos, Color = wallColor or C.wall }, model)
+	local thin = Vector3.new(math.abs(inward.X) > 0 and 0.2 or size.X - 0.2, 0, math.abs(inward.Z) > 0 and 0.2 or size.Z - 0.2)
+	local face = pos + inward * (math.abs(inward.X) > 0 and size.X / 2 + 0.05 or size.Z / 2 + 0.05)
+	local grow = Vector3.new(math.abs(inward.X) * 0.2, 0, math.abs(inward.Z) * 0.2)
+	part({ Name = "Wainscot", Size = thin + Vector3.new(0, 4, 0), Position = Vector3.new(face.X, 2, face.Z), Color = lowerColor or C.wainscot, CanCollide = false }, model)
+	part({ Name = "Rail", Size = thin + Vector3.new(0, 0.35, 0) + grow, Position = Vector3.new(face.X, 4.1, face.Z) + inward * 0.1, Color = C.trim, CanCollide = false }, model)
+	part({ Name = "Baseboard", Size = thin + Vector3.new(0, 0.6, 0) + grow, Position = Vector3.new(face.X, 0.35, face.Z) + inward * 0.1, Color = C.trim, CanCollide = false }, model)
+end
+
+-- Wall along X (facing +Z or -Z) from x0 to x1 at z, with optional door gaps {{gx0, gx1}, ...} 9 studs tall.
+local function wallX(model, name, x0, x1, z, H, inwardZ, gaps, wallColor, lowerColor)
+	table.sort(gaps, function(a, b)
+		return a[1] < b[1]
+	end)
+	local cursor = x0
+	local inward = Vector3.new(0, 0, inwardZ)
+	for _, g in gaps do
+		if g[1] > cursor then
+			trimmedWall(model, name, Vector3.new(g[1] - cursor, H, 1), Vector3.new((cursor + g[1]) / 2, H / 2, z), inward, wallColor, lowerColor)
+		end
+		part({ Name = name .. "Lintel", Size = Vector3.new(g[2] - g[1], H - 9.5, 1), Position = Vector3.new((g[1] + g[2]) / 2, 9.5 + (H - 9.5) / 2, z), Color = wallColor or C.wall }, model)
+		for _, gx in { g[1], g[2] } do
+			part({ Name = "DoorFrame", Size = Vector3.new(0.5, 9.5, 1.3), Position = Vector3.new(gx, 4.75, z), Color = C.trim, CanCollide = false }, model)
+		end
+		part({ Name = "DoorFrame", Size = Vector3.new(g[2] - g[1] + 0.5, 0.5, 1.3), Position = Vector3.new((g[1] + g[2]) / 2, 9.5, z), Color = C.trim, CanCollide = false }, model)
+		cursor = g[2]
+	end
+	if x1 > cursor then
+		trimmedWall(model, name, Vector3.new(x1 - cursor, H, 1), Vector3.new((cursor + x1) / 2, H / 2, z), inward, wallColor, lowerColor)
+	end
+end
+
+-- Wall along Z (facing +X or -X), no gaps.
+local function wallZ(model, name, z0, z1, x, H, inwardX, wallColor, lowerColor)
+	trimmedWall(model, name, Vector3.new(1, H, z1 - z0), Vector3.new(x, H / 2, (z0 + z1) / 2), Vector3.new(inwardX, 0, 0), wallColor, lowerColor)
+end
+
 local function walls(model, w, d, landing, H)
 	local totalD = d + landing
-	local zMid = landing / 2
-	local specs = {
-		{ "WallBack", Vector3.new(w + 2, H, 1), Vector3.new(0, H / 2, -d / 2 - 0.5), Vector3.new(0, 0, 1) },
-		{ "WallFront", Vector3.new(w + 2, H, 1), Vector3.new(0, H / 2, d / 2 + landing + 0.5), Vector3.new(0, 0, -1) },
-		{ "WallLeft", Vector3.new(1, H, totalD + 2), Vector3.new(-w / 2 - 0.5, H / 2, zMid), Vector3.new(1, 0, 0) },
-		{ "WallRight", Vector3.new(1, H, totalD + 2), Vector3.new(w / 2 + 0.5, H / 2, zMid), Vector3.new(-1, 0, 0) },
-	}
-	for _, s in specs do
-		local name, size, pos, inward = s[1], s[2], s[3], s[4]
-		part({ Name = name, Size = size, Position = pos, Color = C.wall }, model)
-		-- two-tone: wainscot panel, chair rail, baseboard (each a hair in front of the wall)
-		local thin = Vector3.new(math.abs(inward.X) > 0 and 0.2 or size.X - 2, 0, math.abs(inward.Z) > 0 and 0.2 or size.Z - 2)
-		local face = pos + inward * 0.55
-		part({ Name = "Wainscot", Size = thin + Vector3.new(0, 4, 0), Position = Vector3.new(face.X, 2, face.Z), Color = C.wainscot, CanCollide = false }, model)
-		part({ Name = "Rail", Size = thin + Vector3.new(0, 0.35, 0) + Vector3.new(math.abs(inward.X) * 0.2, 0, math.abs(inward.Z) * 0.2),
-			Position = Vector3.new(face.X, 4.1, face.Z) + inward * 0.1, Color = C.trim, CanCollide = false }, model)
-		part({ Name = "Baseboard", Size = thin + Vector3.new(0, 0.6, 0) + Vector3.new(math.abs(inward.X) * 0.2, 0, math.abs(inward.Z) * 0.2),
-			Position = Vector3.new(face.X, 0.35, face.Z) + inward * 0.1, Color = C.trim, CanCollide = false }, model)
-	end
+	wallX(model, "WallBack", -w / 2 - 1, w / 2 + 1, -d / 2 - 0.5, H, 1, {})
+	wallX(model, "WallFront", -w / 2 - 1, w / 2 + 1, d / 2 + landing + 0.5, H, -1, { { -3, 3 } }) -- doorway to the Hallway
+	wallZ(model, "WallLeft", -d / 2 - 1, d / 2 + landing + 1, -w / 2 - 0.5, H, 1)
+	wallZ(model, "WallRight", -d / 2 - 1, d / 2 + landing + 1, w / 2 + 0.5, H, -1)
+	local _ = totalD
 end
 
 local function window(model, d, H)
@@ -175,28 +200,6 @@ local function posters(model, w, d)
 end
 
 local function landingDecor(model, w, d, landing)
-	-- Door to the (future) Hallway on the front wall
-	local z = d / 2 + landing + 0.05
-	part({ Name = "DoorFrame", Size = Vector3.new(6, 9.5, 0.4), Position = Vector3.new(0, 4.8, z), Color = C.trim, CanCollide = false }, model)
-	local door = part({ Name = "HallwayDoor", Size = Vector3.new(5, 9, 0.4), Position = Vector3.new(0, 4.55, z - 0.1), Color = C.wood, Material = Enum.Material.Wood }, model)
-	part({ Name = "DoorKnob", Size = Vector3.new(0.5, 0.5, 0.5), Shape = Enum.PartType.Ball, Position = Vector3.new(1.8, 4.3, z - 0.45), Color = Color3.fromRGB(240, 200, 90) }, model)
-	local sg = Instance.new("SurfaceGui")
-	sg.Face = Enum.NormalId.Front
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	sg.PixelsPerStud = 40
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 0.18)
-	t.Position = UDim2.fromScale(0, 0.12)
-	t.BackgroundTransparency = 1
-	t.Text = "HALLWAY\ncoming soon"
-	t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne
-	t.TextColor3 = Color3.new(1, 1, 1)
-	local st = Instance.new("UIStroke")
-	st.Thickness = 3
-	st.Parent = t
-	t.Parent = sg
-	sg.Parent = door
 	-- Round rug in the middle of the hay area: a nice reveal once the hay is cleared
 	cyl({ Name = "Rug", Size = Vector3.new(0.1, 18, 18), CFrame = upright(Vector3.new(0, 0.1, 0)), Color = C.lilac, Material = Enum.Material.Fabric, CanCollide = false }, model)
 	cyl({ Name = "RugInner", Size = Vector3.new(0.11, 12, 12), CFrame = upright(Vector3.new(0, 0.11, 0)), Color = C.pink, Material = Enum.Material.Fabric, CanCollide = false }, model)
@@ -204,6 +207,47 @@ local function landingDecor(model, w, d, landing)
 	-- Landing runner
 	part({ Name = "Runner", Size = Vector3.new(8, 0.1, landing - 2), Position = Vector3.new(0, 0.1, d / 2 + landing / 2), Color = C.mint, Material = Enum.Material.Fabric, CanCollide = false }, model)
 end
+
+-- Woven sell basket full of hay, with a glowing ring showing the sell zone. Tagged "SellBasket" for clients.
+function Decor.basket(model, bpos: Vector3, reach)
+	local basket = part({ Name = "SellBasket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 5, 5),
+		CFrame = upright(bpos), Material = Enum.Material.Fabric, Color = Color3.fromRGB(196, 140, 80) }, model)
+	cyl({ Name = "BasketRim", Size = Vector3.new(0.5, 5.6, 5.6), CFrame = upright(bpos + Vector3.new(0, 1.5, 0)), Material = Enum.Material.Wood, Color = Color3.fromRGB(130, 85, 50) }, model)
+	local fill = part({ Name = "BasketHay", Shape = Enum.PartType.Ball, Size = Vector3.new(4.6, 4.6, 4.6), Position = bpos + Vector3.new(0, 1.2, 0),
+		Material = Enum.Material.Grass, Color = Color3.fromRGB(250, 205, 90), CanCollide = false }, model)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Scale = Vector3.new(1, 0.45, 1)
+	mesh.Parent = fill
+	cyl({ Name = "SellRing", Size = Vector3.new(0.05, reach * 2, reach * 2), CFrame = upright(Vector3.new(bpos.X, 0.13, bpos.Z)), Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(110, 255, 140), Transparency = 0.75, CanCollide = false, CanQuery = false, CastShadow = false }, model)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(200, 50)
+	bb.StudsOffset = Vector3.new(0, 4, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 80
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Text = "SELL HAY"
+	t.TextScaled = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.fromRGB(120, 255, 120)
+	local st = Instance.new("UIStroke")
+	st.Thickness = 2
+	st.Parent = t
+	t.Parent = bb
+	bb.Parent = basket
+	game:GetService("CollectionService"):AddTag(basket, "SellBasket")
+	return basket
+end
+
+Decor.C = C
+Decor.part = part
+Decor.cyl = cyl
+Decor.upright = upright
+Decor.wallX = wallX
+Decor.wallZ = wallZ
 
 function Decor.lighting()
 	Lighting.ClockTime = 15.5

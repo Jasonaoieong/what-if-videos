@@ -1,4 +1,4 @@
--- Server entry: builds the map, owns hay data, validates every collect / sell / buy.
+-- Server entry: builds the house, owns hay data per room, validates every collect / sell / buy / unlock / rebirth.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local HayGrid = require(script.Parent:WaitForChild("HayGrid"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local House = require(script.Parent:WaitForChild("House"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ToolVisuals = require(script.Parent:WaitForChild("ToolVisuals"))
 
@@ -27,23 +28,41 @@ local SnapshotRF = Instance.new("RemoteFunction")
 SnapshotRF.Name = "GetHaySnapshot"
 SnapshotRF.Parent = remotes
 
--- Map + hay -------------------------------------------------------------
-local map = MapBuilder.buildBedroom(20, 20, Config.CellSize)
-local grid = HayGrid.new(map.origin, map.cellsX, map.cellsZ)
-grid:blockRects(map.blocked)
-grid:fill()
-local lostItems = grid:pickLostItems()
-local completing = false
+-- House + hay -----------------------------------------------------------
+local rooms = {} -- id -> { def, grid, lostItems, completing, basket }
+local roomOrder = {}
+local baskets = {}
 
-workspace:SetAttribute("MapName", "Bedroom")
-workspace:SetAttribute("CleanPercent", 0)
+local function addRoom(def, geo)
+	local grid = HayGrid.new(geo.origin, geo.cellsX, geo.cellsZ)
+	grid:blockRects(geo.blocked)
+	grid:fill()
+	rooms[def.id] = { def = def, grid = grid, lostItems = grid:pickLostItems(), completing = false }
+	table.insert(roomOrder, def.id)
+	table.insert(baskets, geo.basket)
+	workspace:SetAttribute("Clean_" .. def.id, 0)
+end
+
+local bedroom = MapBuilder.buildBedroom(20, 20, Config.CellSize)
+local houseGeo = House.build()
+for _, def in Config.Rooms do
+	if def.id == "Bedroom" then
+		addRoom(def, bedroom)
+	elseif houseGeo[def.id] then
+		addRoom(def, houseGeo[def.id])
+	end
+end
 
 SnapshotRF.OnServerInvoke = function()
-	return grid:snapshot()
+	local out = {}
+	for id, r in rooms do
+		out[id] = r.grid:snapshot()
+	end
+	return out
 end
 remotes.Parent = ReplicatedStorage -- parent last so clients see everything ready
 
-map.shopPrompt.Triggered:Connect(function(player)
+bedroom.shopPrompt.Triggered:Connect(function(player)
 	NotifyRE:FireClient(player, "OpenShop")
 end)
 
@@ -61,21 +80,54 @@ local function addCash(player, amount)
 	player:SetAttribute("Cash", (player:GetAttribute("Cash") or 0) + amount)
 end
 
-local function checkComplete()
-	if completing or grid:cleanFraction() < Config.CompleteThreshold then
+local function isUnlocked(player, id)
+	return id == "Bedroom" or player:GetAttribute("Unlocked_" .. id) == true
+end
+
+local function roomAt(pos: Vector3)
+	for id, r in rooms do
+		local cx, cz = r.grid:worldToCell(pos)
+		if cx then
+			return id, r, cx, cz
+		end
+	end
+end
+
+local function nearBasket(pos: Vector3, extra)
+	for _, b in baskets do
+		if flatDist(pos, b.Position) <= Config.SellReach + extra then
+			return b
+		end
+	end
+end
+
+local function rebirthPrice(player)
+	return Config.RebirthBasePrice * ((player:GetAttribute("Rebirths") or 0) + 1)
+end
+
+local function sellBoost(player)
+	return 1 + (player:GetAttribute("Rebirths") or 0) * Config.RebirthBoost
+end
+
+local function checkComplete(id)
+	local r = rooms[id]
+	if r.completing or r.grid:cleanFraction() < Config.CompleteThreshold then
 		return
 	end
-	completing = true
+	r.completing = true
+	local bonus = Config.CompleteBonus * r.def.mult
 	for _, p in Players:GetPlayers() do
-		addCash(p, Config.CompleteBonus)
+		if isUnlocked(p, id) then
+			addCash(p, bonus)
+		end
 	end
-	NotifyRE:FireAllClients("MapComplete", Config.CompleteBonus)
+	NotifyRE:FireAllClients("MapComplete", bonus, r.def.name)
 	task.delay(Config.RegrowDelay, function()
-		grid:fill()
-		lostItems = grid:pickLostItems()
-		workspace:SetAttribute("CleanPercent", 0)
-		NotifyRE:FireAllClients("MapReset")
-		completing = false
+		r.grid:fill()
+		r.lostItems = r.grid:pickLostItems()
+		workspace:SetAttribute("Clean_" .. id, 0)
+		NotifyRE:FireAllClients("MapReset", id)
+		r.completing = false
 	end)
 end
 
@@ -85,6 +137,12 @@ local function onPlayerAdded(player)
 	player:SetAttribute("Cash", data.Cash)
 	player:SetAttribute("ToolLevel", math.clamp(data.ToolLevel, 1, #Config.Tools))
 	player:SetAttribute("BagLevel", math.clamp(data.BagLevel, 1, #Config.Bags))
+	player:SetAttribute("Rebirths", math.max(0, data.Rebirths))
+	for _, id in data.Rooms do
+		if rooms[id] then
+			player:SetAttribute("Unlocked_" .. id, true)
+		end
+	end
 	player:SetAttribute("Bag", 0)
 	player:SetAttribute("BagValue", 0)
 	player:SetAttribute("DataLoaded", loaded)
@@ -96,9 +154,16 @@ local function onPlayerAdded(player)
 	cash.Name = "Cash"
 	cash.Value = data.Cash
 	cash.Parent = ls
+	local rb = Instance.new("IntValue")
+	rb.Name = "Rebirths"
+	rb.Value = player:GetAttribute("Rebirths")
+	rb.Parent = ls
 	ls.Parent = player
 	player:GetAttributeChangedSignal("Cash"):Connect(function()
 		cash.Value = player:GetAttribute("Cash")
+	end)
+	player:GetAttributeChangedSignal("Rebirths"):Connect(function()
+		rb.Value = player:GetAttribute("Rebirths")
 	end)
 end
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -130,7 +195,7 @@ end)
 
 -- Collect ---------------------------------------------------------------
 CollectRE.OnServerEvent:Connect(function(player, pos)
-	if typeof(pos) ~= "Vector3" or completing then
+	if typeof(pos) ~= "Vector3" then
 		return
 	end
 	local tool = Config.Tools[player:GetAttribute("ToolLevel") or 1]
@@ -149,8 +214,13 @@ CollectRE.OnServerEvent:Connect(function(player, pos)
 	if not root or flatDist(pos, root.Position) > tool.range + 4 then
 		return
 	end
-	-- No collecting while standing in the sell zone, or auto-sell empties the bag every clump and bag size stops mattering.
-	if flatDist(root.Position, map.basket.Position) <= Config.SellReach + 4 then
+	-- No collecting while standing in a sell zone, or auto-sell empties the bag every clump and bag size stops mattering.
+	if nearBasket(root.Position, 4) then
+		return
+	end
+
+	local id, r, cx, cz = roomAt(pos)
+	if not id or r.completing or not isUnlocked(player, id) then
 		return
 	end
 
@@ -164,52 +234,81 @@ CollectRE.OnServerEvent:Connect(function(player, pos)
 		return
 	end
 
-	local cx, cz = grid:worldToCell(pos)
-	if not cx then
-		return
-	end
-	local removed, value, cleared = grid:collect(cx, cz, tool.radius, tool.units, space)
+	local removed, value, cleared = r.grid:collect(cx, cz, tool.radius, tool.units, space)
 	if removed == 0 then
 		return
 	end
+	value *= r.def.mult
 
 	player:SetAttribute("Bag", bag + removed)
 	player:SetAttribute("BagValue", player:GetAttribute("BagValue") + value)
-	NotifyRE:FireClient(player, "Collected", removed, value > removed)
+	NotifyRE:FireClient(player, "Collected", removed, value > removed * r.def.mult)
 
 	for _, i in cleared do
-		local item = lostItems[i]
+		local item = r.lostItems[i]
 		if item then
-			lostItems[i] = nil
-			addCash(player, item.reward)
-			NotifyRE:FireAllClients("LostItem", item.name, item.reward, player.DisplayName)
+			r.lostItems[i] = nil
+			local reward = item.reward * r.def.mult
+			addCash(player, reward)
+			NotifyRE:FireAllClients("LostItem", item.name, reward, player.DisplayName)
 		end
 	end
 
 	if bag + removed >= bagInfo.capacity then
 		NotifyRE:FireClient(player, "BagFull")
 	end
-	checkComplete()
+	checkComplete(id)
 end)
 
 -- Sell ------------------------------------------------------------------
 SellRE.OnServerEvent:Connect(function(player)
 	local root = rootOf(player)
-	if not root or flatDist(root.Position, map.basket.Position) > Config.SellReach + 4 then
+	if not root or not nearBasket(root.Position, 4) then
 		return
 	end
 	if (player:GetAttribute("Bag") or 0) <= 0 then
 		return
 	end
-	local amount = math.floor(player:GetAttribute("BagValue") * Config.ClumpValue + 0.5)
+	local amount = math.floor(player:GetAttribute("BagValue") * Config.ClumpValue * sellBoost(player) + 0.5)
 	addCash(player, amount)
 	player:SetAttribute("Bag", 0)
 	player:SetAttribute("BagValue", 0)
 	NotifyRE:FireClient(player, "Sold", amount)
 end)
 
--- Buy -------------------------------------------------------------------
-BuyRE.OnServerEvent:Connect(function(player, kind)
+-- Buy / unlock / rebirth --------------------------------------------------
+local function unlockRoom(player, id)
+	local r = rooms[id]
+	local cash = player:GetAttribute("Cash")
+	if not r or not cash or isUnlocked(player, id) then
+		return
+	end
+	-- rooms unlock in order
+	for _, other in roomOrder do
+		if other == id then
+			break
+		end
+		if not isUnlocked(player, other) then
+			NotifyRE:FireClient(player, "Toast", "Unlock the " .. rooms[other].def.name .. " first!")
+			return
+		end
+	end
+	if cash < r.def.price then
+		NotifyRE:FireClient(player, "Toast", "Need $" .. r.def.price .. " to unlock the " .. r.def.name)
+		return
+	end
+	player:SetAttribute("Cash", cash - r.def.price)
+	player:SetAttribute("Unlocked_" .. id, true)
+	NotifyRE:FireClient(player, "RoomUnlocked", r.def.name, r.def.mult)
+end
+
+for id, geo in houseGeo do
+	geo.prompt.Triggered:Connect(function(player)
+		unlockRoom(player, id)
+	end)
+end
+
+BuyRE.OnServerEvent:Connect(function(player, kind, arg)
 	local cash = player:GetAttribute("Cash")
 	if not cash then
 		return
@@ -230,6 +329,31 @@ BuyRE.OnServerEvent:Connect(function(player, kind)
 			player:SetAttribute("BagLevel", nextLevel)
 			NotifyRE:FireClient(player, "Bought", "Bag (" .. b.capacity .. ")")
 		end
+	elseif kind == "Room" and typeof(arg) == "string" then
+		unlockRoom(player, arg)
+	elseif kind == "Rebirth" then
+		local price = rebirthPrice(player)
+		if cash < price then
+			return
+		end
+		local n = (player:GetAttribute("Rebirths") or 0) + 1
+		player:SetAttribute("Rebirths", n)
+		player:SetAttribute("Cash", 0)
+		player:SetAttribute("ToolLevel", 1)
+		player:SetAttribute("BagLevel", 1)
+		player:SetAttribute("Bag", 0)
+		player:SetAttribute("BagValue", 0)
+		for _, id in roomOrder do
+			if id ~= "Bedroom" then
+				player:SetAttribute("Unlocked_" .. id, nil)
+			end
+		end
+		local root = rootOf(player)
+		if root then
+			player.Character:PivotTo(CFrame.new(0, 3, 27))
+		end
+		NotifyRE:FireClient(player, "Rebirthed", n, sellBoost(player))
+		DataService.save(player)
 	end
 end)
 
@@ -241,9 +365,11 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	acc = 0
-	local idx, vals = grid:takeDirty()
-	if #idx > 0 then
-		HayDeltaRE:FireAllClients(idx, vals)
-		workspace:SetAttribute("CleanPercent", math.floor(grid:cleanFraction() * 100))
+	for id, r in rooms do
+		local idx, vals = r.grid:takeDirty()
+		if #idx > 0 then
+			HayDeltaRE:FireAllClients(id, idx, vals)
+			workspace:SetAttribute("Clean_" .. id, math.floor(r.grid:cleanFraction() * 100))
+		end
 	end
 end)

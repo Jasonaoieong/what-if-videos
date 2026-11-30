@@ -8,7 +8,7 @@ pcall(function()
 	store = DataStoreService:GetDataStore("CleanTheHay_v1")
 end)
 
-local DEFAULT = { Cash = 0, ToolLevel = 1, BagLevel = 1 }
+local DEFAULT = { Cash = 0, ToolLevel = 1, BagLevel = 1, Rebirths = 0 }
 
 -- Returns data table and whether it loaded from the store (only then do we save).
 function DataService.load(player)
@@ -30,6 +30,15 @@ function DataService.load(player)
 	for k, v in DEFAULT do
 		out[k] = typeof(data[k]) == "number" and data[k] or v
 	end
+	-- unlocked room ids (strings only)
+	out.Rooms = {}
+	if typeof(data.Rooms) == "table" then
+		for _, id in data.Rooms do
+			if typeof(id) == "string" then
+				table.insert(out.Rooms, id)
+			end
+		end
+	end
 	return out, loaded
 end
 
@@ -41,7 +50,15 @@ function DataService.save(player)
 		Cash = player:GetAttribute("Cash"),
 		ToolLevel = player:GetAttribute("ToolLevel"),
 		BagLevel = player:GetAttribute("BagLevel"),
+		Rebirths = player:GetAttribute("Rebirths"),
+		Rooms = {},
 	}
+	for name, v in player:GetAttributes() do
+		local id = string.match(name, "^Unlocked_(.+)$")
+		if id and v == true then
+			table.insert(snap.Rooms, id)
+		end
+	end
 	if snap.Cash == nil then
 		return
 	end

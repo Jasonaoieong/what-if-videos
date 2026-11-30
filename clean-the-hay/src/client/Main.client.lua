@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local CollectionService = game:GetService("CollectionService")
 
 local player = Players.LocalPlayer
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -71,6 +72,21 @@ local function mouseTarget()
 	return nil
 end
 
+local function unlocked(id)
+	return id == "Bedroom" or player:GetAttribute("Unlocked_" .. id) == true
+end
+
+local function nearestBasket(pos)
+	local best, bestD = nil, math.huge
+	for _, b in CollectionService:GetTagged("SellBasket") do
+		local d = flatDist(pos, b.Position)
+		if d < bestD then
+			best, bestD = b, d
+		end
+	end
+	return best, bestD
+end
+
 -- Collect loop ------------------------------------------------------------
 local lastSend = 0
 local lastTarget = nil -- where the last collect aimed; used for +N text and flying chunks
@@ -97,7 +113,7 @@ RunService.Heartbeat:Connect(function()
 		target = nil
 	end
 	if not target then
-		target = HayRenderer.nearestHay(root.Position, t.range) -- auto-aim (mobile + F key)
+		target = HayRenderer.nearestHay(root.Position, t.range, unlocked) -- auto-aim (mobile + F key)
 	end
 	if target then
 		lastSend = now
@@ -111,9 +127,11 @@ task.spawn(function()
 	while true do
 		task.wait(0.25)
 		local root = rootPart()
-		local room = workspace:FindFirstChild("Bedroom")
-		local basket = room and room:FindFirstChild("SellBasket")
-		if root and basket and (player:GetAttribute("Bag") or 0) > 0 and flatDist(root.Position, basket.Position) <= Config.SellReach then
+		local basket, d = nil, math.huge
+		if root then
+			basket, d = nearestBasket(root.Position)
+		end
+		if basket and (player:GetAttribute("Bag") or 0) > 0 and d <= Config.SellReach then
 			remotes.Sell:FireServer()
 			task.wait(0.5)
 		end
@@ -152,15 +170,55 @@ basketGlow.Enabled = false
 task.spawn(function()
 	while true do
 		task.wait(0.2)
-		local room = workspace:FindFirstChild("Bedroom")
-		local basket = room and room:FindFirstChild("SellBasket")
 		local root = rootPart()
+		local basket, d = nil, math.huge
+		if root then
+			basket, d = nearestBasket(root.Position)
+		end
 		if basket and basketGlow.Adornee ~= basket then
 			basketGlow.Adornee = basket
 			basketGlow.Parent = basket
 		end
-		basketGlow.Enabled = basket ~= nil and root ~= nil and (player:GetAttribute("Bag") or 0) > 0
-			and flatDist(root.Position, basket.Position) <= 30
+		basketGlow.Enabled = basket ~= nil and (player:GetAttribute("Bag") or 0) > 0 and d <= 30
+	end
+end)
+
+-- Locked doors: hide locally once this player owns the room ----------------
+local function refreshLock(door)
+	local id = door:GetAttribute("RoomId")
+	local open = id and unlocked(id)
+	door.CanCollide = not open
+	door.Transparency = open and 1 or 0
+	for _, d in door:GetDescendants() do
+		if d:IsA("SurfaceGui") or d:IsA("ProximityPrompt") then
+			d.Enabled = not open
+		end
+	end
+end
+local function refreshLocks()
+	for _, door in CollectionService:GetTagged("RoomLock") do
+		refreshLock(door)
+	end
+end
+CollectionService:GetInstanceAddedSignal("RoomLock"):Connect(refreshLock)
+player.AttributeChanged:Connect(function(name)
+	if string.sub(name, 1, 9) == "Unlocked_" then
+		refreshLocks()
+	end
+end)
+refreshLocks()
+
+-- Which room am I in? Drives the % bar. --------------------------------------
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local root = rootPart()
+		local id = root and HayRenderer.roomAt(root.Position)
+		if id then
+			UI.setRoom(id)
+		elseif root and root.Position.Z > 20 and root.Position.Z < 35 and math.abs(root.Position.X) < 21 then
+			UI.setRoom("Bedroom") -- standing on the Bedroom landing
+		end
 	end
 end)
 
@@ -189,7 +247,8 @@ remotes.Notify.OnClientEvent:Connect(function(kind, a, b, c)
 		UI.cashPopup(a)
 		Effects.sound("Sell", 0.7)
 		Effects.punch(3)
-		local basket = workspace.Bedroom:FindFirstChild("SellBasket")
+		local root = rootPart()
+		local basket = root and nearestBasket(root.Position)
 		if basket then
 			Effects.burst("Cash", basket.Position + Vector3.new(0, 2, 0), math.clamp(a, 8, 40))
 		end
@@ -205,7 +264,7 @@ remotes.Notify.OnClientEvent:Connect(function(kind, a, b, c)
 		UI.toast(c .. " found the " .. a .. "!  +$" .. b, Color3.fromRGB(150, 220, 255))
 		Effects.sound("Buy", 0.6)
 	elseif kind == "MapComplete" then
-		UI.celebrate(a)
+		UI.celebrate(a, b)
 		Effects.punch(8)
 		local root = rootPart()
 		if root then
@@ -213,8 +272,26 @@ remotes.Notify.OnClientEvent:Connect(function(kind, a, b, c)
 			Effects.burst("Cash", root.Position + Vector3.new(0, 4, 0), 60)
 		end
 	elseif kind == "MapReset" then
-		HayRenderer.reload()
+		HayRenderer.reload(a)
 		UI.toast("The hay is back... clean it again!")
+	elseif kind == "RoomUnlocked" then
+		UI.toast(string.upper(a) .. " UNLOCKED!  Hay here is worth x" .. b, Color3.fromRGB(150, 255, 170))
+		Effects.sound("Buy", 0.9)
+		Effects.punch(7)
+		local root = rootPart()
+		if root then
+			Effects.burst("Gold", root.Position + Vector3.new(0, 3, 0), 60)
+		end
+	elseif kind == "Rebirthed" then
+		UI.celebrate(nil, nil, "REBIRTH " .. a .. "!  Cash x" .. string.format("%.1f", b))
+		Effects.sound("Buy", 1)
+		Effects.punch(10)
+		local root = rootPart()
+		if root then
+			Effects.burst("Gold", root.Position + Vector3.new(0, 3, 0), 120)
+		end
+	elseif kind == "Toast" then
+		UI.toast(a, Color3.fromRGB(255, 160, 160))
 	elseif kind == "OpenShop" then
 		UI.openShop(true)
 	end

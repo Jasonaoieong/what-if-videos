@@ -153,22 +153,8 @@ function MapBuilder.buildBedroom(cellsX, cellsZ, cellSize)
 	spawn.Duration = 0
 	spawn.Parent = model
 
-	-- Sell basket: woven tub full of hay, with a floor ring showing the sell zone
-	local bpos = Vector3.new(-w / 2 + 4, 1.6, d / 2 + landing - 3)
-	local basket = part({ Name = "SellBasket", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 5, 5),
-		CFrame = CFrame.new(bpos) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Fabric, Color = Color3.fromRGB(196, 140, 80) }, model)
-	part({ Name = "BasketRim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 5.6, 5.6),
-		CFrame = CFrame.new(bpos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Wood, Color = Color3.fromRGB(130, 85, 50) }, model)
-	local fill = part({ Name = "BasketHay", Shape = Enum.PartType.Ball, Size = Vector3.new(4.6, 4.6, 4.6), Position = bpos + Vector3.new(0, 1.2, 0),
-		Material = Enum.Material.Grass, Color = Color3.fromRGB(236, 196, 96), CanCollide = false }, model)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Scale = Vector3.new(1, 0.45, 1)
-	mesh.Parent = fill
-	part({ Name = "SellRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.05, Config.SellReach * 2, Config.SellReach * 2),
-		CFrame = CFrame.new(bpos.X, 0.13, bpos.Z) * CFrame.Angles(0, 0, math.rad(90)), Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(110, 255, 140), Transparency = 0.75, CanCollide = false, CanQuery = false, CastShadow = false }, model)
-	label(basket, "SELL HAY", Color3.fromRGB(120, 255, 120))
+	-- Sell basket
+	local basket = Decor.basket(model, Vector3.new(-w / 2 + 4, 1.6, d / 2 + landing - 3), Config.SellReach)
 
 	makeStall(model, Vector3.new(w / 2 - 5, 0, d / 2 + landing / 2))
 	local shopPrompt = makeShopkeeper(CFrame.lookAt(Vector3.new(w / 2 - 5, 0, d / 2 + landing / 2), Vector3.new(0, 0, d / 2 + landing / 2)), model)
